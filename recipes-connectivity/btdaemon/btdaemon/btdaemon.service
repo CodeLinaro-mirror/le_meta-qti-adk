@@ -1,0 +1,16 @@
+[Unit]
+Description=BT Daemon for Bluez support on Fluoride Bluetooth stack
+Requires=dbus-launch.service
+After=dbus-launch.service
+Requires=btproperty.service
+After=btproperty.service
+
+[Service]
+Restart=always
+RestartSec=5
+EnvironmentFile=/tmp/dbus-session
+ExecStart=/usr/bin/btdaemon
+
+[Install]
+WantedBy=multi-user.target
+

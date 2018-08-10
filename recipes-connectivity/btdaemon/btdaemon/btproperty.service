@@ -1,0 +1,15 @@
+[Unit]
+Description=BT Property Daemon
+Type=forking
+Requires=dbus-launch.service
+After=dbus-launch.service
+
+[Service]
+Restart=always
+RestartSec=5
+EnvironmentFile=/tmp/dbus-session
+ExecStart=/usr/bin/btproperty
+
+[Install]
+WantedBy=multi-user.target
+

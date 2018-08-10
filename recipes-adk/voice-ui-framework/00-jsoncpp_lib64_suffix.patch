@@ -1,0 +1,29 @@
+diff -Naur old/CMakeLists.txt new/CMakeLists.txt
+--- old/CMakeLists.txt	2018-05-11 01:24:47.544639200 +0530
++++ new/CMakeLists.txt	2018-05-11 12:33:04.333592934 +0530
+@@ -19,13 +19,13 @@
+ 
+ SET(RUNTIME_INSTALL_DIR bin
+     CACHE PATH "Install dir for executables and dlls")
+-SET(ARCHIVE_INSTALL_DIR lib
++SET(ARCHIVE_INSTALL_DIR ${CMAKE_INSTALL_LIBDIR}
+     CACHE PATH "Install dir for static libraries")
+-SET(LIBRARY_INSTALL_DIR lib
++SET(LIBRARY_INSTALL_DIR ${CMAKE_INSTALL_LIBDIR}
+     CACHE PATH "Install dir for shared libraries")
+ SET(INCLUDE_INSTALL_DIR include
+     CACHE PATH "Install dir for headers")
+-SET(PACKAGE_INSTALL_DIR lib/cmake
++SET(PACKAGE_INSTALL_DIR ${CMAKE_INSTALL_LIBDIR}/cmake
+     CACHE PATH "Install dir for cmake package config files")
+ MARK_AS_ADVANCED( RUNTIME_INSTALL_DIR ARCHIVE_INSTALL_DIR INCLUDE_INSTALL_DIR PACKAGE_INSTALL_DIR )
+ 
+@@ -101,7 +101,7 @@
+ 		"pkg-config/jsoncpp.pc"
+ 		@ONLY)
+ 	INSTALL(FILES "${CMAKE_BINARY_DIR}/pkg-config/jsoncpp.pc"
+-		DESTINATION "${CMAKE_INSTALL_PREFIX}/lib/pkgconfig")
++		DESTINATION "${CMAKE_INSTALL_LIBDIR}/pkgconfig")
+ ENDIF(JSONCPP_WITH_PKGCONFIG_SUPPORT)
+ 
+ IF(JSONCPP_WITH_CMAKE_PACKAGE)

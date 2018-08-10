@@ -1,0 +1,205 @@
+Subject: [PATCH] Adding QTI SpeakerManager changes
+
+---
+ CapabilityAgents/SpeakerManager/src/SpeakerManager.cpp | 2 ++
+
+diff --git a/CapabilityAgents/SpeakerManager/src/SpeakerManager.cpp b/CapabilityAgents/SpeakerManager/src/SpeakerManager.cpp
+index 76d4fd2..5d1fc14 100644
+--- a/CapabilityAgents/SpeakerManager/src/SpeakerManager.cpp
++++ b/CapabilityAgents/SpeakerManager/src/SpeakerManager.cpp
+@@ -489,38 +489,61 @@
+     SpeakerManagerObserverInterface::Source source,
+     bool forceNoNotifications) {
+     ACSDK_DEBUG9(LX("executeSetVolumeCalled").d("volume", static_cast<int>(volume)));
+-    if (m_speakerMap.count(type) == 0) {
+-        ACSDK_ERROR(LX("executeSetVolumeFailed").d("reason", "noSpeakersWithType").d("type", type));
+-        return false;
+-    }
+-    // Go through list of Speakers with SpeakerInterface::Type equal to type, and call setVolume.
+-    auto beginIteratorAndEndIterator = m_speakerMap.equal_range(type);
+-    auto begin = beginIteratorAndEndIterator.first;
+-    auto end = beginIteratorAndEndIterator.second;
++    if (type == SpeakerInterface::Type::SYNC_AVS_CLOUD) {
++        ACSDK_DEBUG9(LX("executeSetVolume - SYNC_AVS_CLOUD - VOLUME"));
+
+-    for (auto typeAndSpeakerIterator = begin; typeAndSpeakerIterator != end; typeAndSpeakerIterator++) {
+-        auto speaker = typeAndSpeakerIterator->second;
+-        // In the future retry logic could be useful to ensure speakers are consistent.
+-        if (!speaker->setVolume(volume)) {
++        SpeakerInterface::SpeakerSettings settings;
++
++        // All initialized speakers controlled by directives with the same type should have the same state.
++        if (!validateSpeakerSettingsConsistency(SpeakerInterface::Type::LOCAL, &settings)) {
++            ACSDK_ERROR(LX("executeSetVolume").d("reason", "speakerSettingsInconsistent"));
+             return false;
+         }
+-    }
+
+-    SpeakerInterface::SpeakerSettings settings;
++        if (forceNoNotifications) {
++            ACSDK_INFO(LX("executeSetMute").m("Skipping sending notifications").d("reason", "forceNoNotifications"));
++        } else {
++            executeNotifySettingsChanged(settings, MUTE_CHANGED, source, SpeakerInterface::Type::LOCAL);
++        }
+
+-    // All initialized speakers controlled by directives with the same type should have the same state.
+-    if (!validateSpeakerSettingsConsistency(type, &settings)) {
+-        ACSDK_ERROR(LX("executeSetVolume").d("reason", "speakerSettingsInconsistent"));
+-        return false;
+-    }
++    } else {
++        if (m_speakerMap.count(type) == 0) {
++            ACSDK_ERROR(LX("executeSetVolumeFailed").d("reason", "noSpeakersWithType").d("type", type));
++            return false;
++        }
++        // Go through list of Speakers with SpeakerInterface::Type equal to type, and call setVolume.
++        auto beginIteratorAndEndIterator = m_speakerMap.equal_range(type);
++        auto begin = beginIteratorAndEndIterator.first;
++        auto end = beginIteratorAndEndIterator.second;
++
++        for (auto typeAndSpeakerIterator = begin; typeAndSpeakerIterator != end; typeAndSpeakerIterator++) {
++            auto speaker = typeAndSpeakerIterator->second;
++            // In the future retry logic could be useful to ensure speakers are consistent.
++            if (!speaker->setVolume(volume)) {
++                return false;
++            }
++        }
+
+-    updateContextManager(type, settings);
++        SpeakerInterface::SpeakerSettings settings;
+
+-    if (forceNoNotifications) {
+-        ACSDK_INFO(LX("executeSetVolume").m("Skipping sending notifications").d("reason", "forceNoNotifications"));
+-    } else {
+-        executeNotifySettingsChanged(settings, VOLUME_CHANGED, source, type);
++        // All initialized speakers controlled by directives with the same type should have the same state.
++        if (!validateSpeakerSettingsConsistency(type, &settings)) {
++            ACSDK_ERROR(LX("executeSetVolume").d("reason", "speakerSettingsInconsistent"));
++            return false;
++        }
++
++        updateContextManager(type, settings);
++
++        // TODO: SEND INTENT TO CHANGE VOLUME
++
++        //        if (forceNoNotifications) {
++        //            ACSDK_INFO(LX("executeSetVolume").m("Skipping sending notifications").d("reason",
++        //            "forceNoNotifications"));
++        //        } else {
++        //            executeNotifySettingsChanged(settings, VOLUME_CHANGED, source, type);
++        //        }
+     }
++
+     return true;
+ }
+
+@@ -573,11 +596,14 @@
+
+     updateContextManager(type, settings);
+
+-    if (forceNoNotifications) {
+-        ACSDK_INFO(LX("executeAdjustVolume").m("Skipping sending notifications").d("reason", "forceNoNotifications"));
+-    } else {
+-        executeNotifySettingsChanged(settings, VOLUME_CHANGED, source, type);
+-    }
++    // TODO: SEND INTENT TO CHANGE VOLUME
++
++    //    if (forceNoNotifications) {
++    //        ACSDK_INFO(LX("executeAdjustVolume").m("Skipping sending notifications").d("reason",
++    //        "forceNoNotifications"));
++    //    } else {
++    //        executeNotifySettingsChanged(settings, VOLUME_CHANGED, source, type);
++    //    }
+
+     return true;
+ }
+@@ -595,40 +621,61 @@
+     SpeakerManagerObserverInterface::Source source,
+     bool forceNoNotifications) {
+     ACSDK_DEBUG9(LX("executeSetMuteCalled").d("mute", mute));
+-    if (m_speakerMap.count(type) == 0) {
+-        ACSDK_ERROR(LX("executeSetMuteFailed").d("reason", "noSpeakersWithType").d("type", type));
+-        return false;
+-    }
++    if (type == SpeakerInterface::Type::SYNC_AVS_CLOUD) {
++        ACSDK_DEBUG9(LX("executeSetVolume - SYNC_AVS_CLOUD - MUTE"));
+
+-    // Go through list of Speakers with SpeakerInterface::Type equal to type, and call setMute.
+-    auto beginIteratorAndEndIterator = m_speakerMap.equal_range(type);
+-    auto begin = beginIteratorAndEndIterator.first;
+-    auto end = beginIteratorAndEndIterator.second;
++        SpeakerInterface::SpeakerSettings settings;
+
+-    for (auto typeAndSpeakerIterator = begin; typeAndSpeakerIterator != end; typeAndSpeakerIterator++) {
+-        auto speaker = typeAndSpeakerIterator->second;
+-        // In the future retry logic could be useful to ensure speakers are consistent.
+-        if (!speaker->setMute(mute)) {
++        // All initialized speakers controlled by directives with the same type should have the same state.
++        if (!validateSpeakerSettingsConsistency(SpeakerInterface::Type::LOCAL, &settings)) {
++            ACSDK_ERROR(LX("executeSetVolume").d("reason", "speakerSettingsInconsistent"));
+             return false;
+         }
+-    }
+
+-    SpeakerInterface::SpeakerSettings settings;
++        if (forceNoNotifications) {
++            ACSDK_INFO(LX("executeSetMute").m("Skipping sending notifications").d("reason", "forceNoNotifications"));
++        } else {
++            executeNotifySettingsChanged(settings, MUTE_CHANGED, source, SpeakerInterface::Type::LOCAL);
++        }
+
+-    // All initialized speakers controlled by directives with the same type should have the same state.
+-    if (!validateSpeakerSettingsConsistency(type, &settings)) {
+-        ACSDK_ERROR(LX("executeSetMute").d("reason", "speakerSettingsInconsistent"));
+-        return false;
+-    }
++    } else {
++        if (m_speakerMap.count(type) == 0) {
++            ACSDK_ERROR(LX("executeSetMuteFailed").d("reason", "noSpeakersWithType").d("type", type));
++            return false;
++        }
+
+-    updateContextManager(type, settings);
++        // Go through list of Speakers with SpeakerInterface::Type equal to type, and call setMute.
++        auto beginIteratorAndEndIterator = m_speakerMap.equal_range(type);
++        auto begin = beginIteratorAndEndIterator.first;
++        auto end = beginIteratorAndEndIterator.second;
++
++        for (auto typeAndSpeakerIterator = begin; typeAndSpeakerIterator != end; typeAndSpeakerIterator++) {
++            auto speaker = typeAndSpeakerIterator->second;
++            // In the future retry logic could be useful to ensure speakers are consistent.
++            if (!speaker->setMute(mute)) {
++                return false;
++            }
++        }
+
+-    if (forceNoNotifications) {
+-        ACSDK_INFO(LX("executeSetMute").m("Skipping sending notifications").d("reason", "forceNoNotifications"));
+-    } else {
+-        executeNotifySettingsChanged(settings, MUTE_CHANGED, source, type);
+-    }
++        SpeakerInterface::SpeakerSettings settings;
+
++        // All initialized speakers controlled by directives with the same type should have the same state.
++        if (!validateSpeakerSettingsConsistency(type, &settings)) {
++            ACSDK_ERROR(LX("executeSetMute").d("reason", "speakerSettingsInconsistent"));
++            return false;
++        }
++
++        updateContextManager(type, settings);
++
++        // TODO: SEND INTENT TO CHANGE MUTE
++        //
++        //        if (forceNoNotifications) {
++        //            ACSDK_INFO(LX("executeSetMute").m("Skipping sending notifications").d("reason",
++        //            "forceNoNotifications"));
++        //        } else {
++        //            executeNotifySettingsChanged(settings, MUTE_CHANGED, source, type);
++        //        }
++    }
+     return true;
+ }
+
+-- 
+1.9.1
+

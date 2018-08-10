@@ -1,0 +1,18 @@
+[Unit]
+Description=Bind mount writable /var/lib/pulse
+DefaultDependencies=false
+Before=local-fs.target
+RequiresMountsFor=/systemrw/var/lib /var/lib
+ConditionPathIsReadWrite=/systemrw/var/lib
+ConditionPathIsReadWrite=!/var/lib/pulse
+
+[Service]
+Type=oneshot
+RemainAfterExit=Yes
+StandardOutput=syslog
+TimeoutSec=0
+ExecStart=/bin/sh -c '/bin/mkdir -p /systemrw/var/lib/pulse && /bin/mount -o bind /systemrw/var/lib/pulse /var/lib/pulse'
+ExecStop=/bin/umount /var/lib/pulse
+
+[Install]
+WantedBy=pulseaudio.service

@@ -1,0 +1,9 @@
+[Unit]
+Description=dbus-launch service
+
+[Service]
+Type=forking
+ExecStart=/usr/bin/dbus-session-env.sh
+
+[Install]
+WantedBy=multi-user.target

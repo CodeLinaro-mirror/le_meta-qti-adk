@@ -1,0 +1,54 @@
+From e02ede828345f7a5c3f4771f6c428c296bd93e15 Mon Sep 17 00:00:00 2001
+From: Arun Raghavan <arunsr@codeaurora.org>
+Date: Tue, 29 May 2018 09:05:03 +0530
+Subject: [PATCH 3/3] audioringbuffer: Add support for IEC61937-payloaded data
+
+Represents unknown content in a IEC61937 payload. Underlying data rate
+might need to be signalled via the ringbuffer caps.
+---
+ gst-libs/gst/audio/gstaudioringbuffer.c | 6 ++++++
+ gst-libs/gst/audio/gstaudioringbuffer.h | 4 +++-
+ 2 files changed, 9 insertions(+), 1 deletion(-)
+
+diff --git a/gst-libs/gst/audio/gstaudioringbuffer.c b/gst-libs/gst/audio/gstaudioringbuffer.c
+index d3c13152f..a3d47c706 100644
+--- a/gst-libs/gst/audio/gstaudioringbuffer.c
++++ b/gst-libs/gst/audio/gstaudioringbuffer.c
+@@ -333,6 +333,12 @@ gst_audio_ring_buffer_parse_caps (GstAudioRingBufferSpec * spec, GstCaps * caps)
+ 
+     gst_structure_get_int (structure, "channels", &info.channels);
+     spec->type = GST_AUDIO_RING_BUFFER_FORMAT_TYPE_WMA;
++  } else if (g_str_equal (mimetype, "audio/x-iec61937")) {
++    spec->type = GST_AUDIO_RING_BUFFER_FORMAT_TYPE_IEC61937;
++    if (!(gst_structure_get_int (structure, "rate", &info.rate)))
++      goto parse_error;
++
++    /* Treat this like a compressed format */
+     info.bpf = 1;
+   } else {
+     goto parse_error;
+diff --git a/gst-libs/gst/audio/gstaudioringbuffer.h b/gst-libs/gst/audio/gstaudioringbuffer.h
+index 3194e0fb8..9d9991fe7 100644
+--- a/gst-libs/gst/audio/gstaudioringbuffer.h
++++ b/gst-libs/gst/audio/gstaudioringbuffer.h
+@@ -91,6 +91,7 @@ typedef enum {
+  * @GST_AUDIO_RING_BUFFER_FORMAT_TYPE_VORBIS: samples in Vorbis format
+  * @GST_AUDIO_RING_BUFFER_FORMAT_TYPE_ALAC: samples in ALAC format
+  * @GST_AUDIO_RING_BUFFER_FORMAT_TYPE_WMA: samples in WMA format
++ * @GST_AUDIO_RING_BUFFER_FORMAT_TYPE_IEC61937: samples in IEC61937 frames (Since 1.16)
+  *
+  * The format of the samples in the ringbuffer.
+  */
+@@ -113,7 +114,8 @@ typedef enum
+   GST_AUDIO_RING_BUFFER_FORMAT_TYPE_FLAC,
+   GST_AUDIO_RING_BUFFER_FORMAT_TYPE_VORBIS,
+   GST_AUDIO_RING_BUFFER_FORMAT_TYPE_ALAC,
+-  GST_AUDIO_RING_BUFFER_FORMAT_TYPE_WMA
++  GST_AUDIO_RING_BUFFER_FORMAT_TYPE_WMA,
++  GST_AUDIO_RING_BUFFER_FORMAT_TYPE_IEC61937,
+ } GstAudioRingBufferFormatType;
+ 
+ /**
+-- 
+2.18.0
+

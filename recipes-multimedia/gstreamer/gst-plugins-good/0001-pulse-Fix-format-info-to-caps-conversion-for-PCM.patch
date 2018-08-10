@@ -1,0 +1,25 @@
+From f79d0b76e17c87c87da9a336eac028983bbd2bcf Mon Sep 17 00:00:00 2001
+From: Arun Raghavan <arunsr@codeaurora.org>
+Date: Mon, 28 May 2018 14:39:53 +0530
+Subject: [PATCH 1/4] pulse: Fix format info to caps conversion for PCM
+
+---
+ ext/pulse/pulseutil.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/ext/pulse/pulseutil.c b/ext/pulse/pulseutil.c
+index 83aa4b640..9d2f8c891 100644
+--- a/ext/pulse/pulseutil.c
++++ b/ext/pulse/pulseutil.c
+@@ -467,7 +467,7 @@ gst_pulse_format_info_to_caps (pa_format_info * format)
+         ret = gst_caps_from_string (_PULSE_CAPS_LINEAR);
+ 
+         if (sformat)
+-          gst_caps_set_simple (ret, "format", G_TYPE_STRING, NULL);
++          gst_caps_set_simple (ret, "format", G_TYPE_STRING, sformat, NULL);
+       }
+ 
+       pa_xfree (tmp);
+-- 
+2.18.0
+
