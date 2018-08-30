@@ -9,7 +9,7 @@ LIC_FILES_CHKSUM = "file://${COREBASE}/meta/files/common-licenses/${LICENSE};md5
 FILESPATH = "${WORKSPACE}/vendor/qcom/opensource:"
 
 SRC_URI = "file://${BPN} \
-	   git://source.codeaurora.org/quic/lc/external/github.com/google/googletest;nobranch=1;tag=release-1.8.0;destsuffix=${BPN}/gtest"
+        git://source.codeaurora.org/quic/lc/external/github.com/google/googletest;nobranch=1;tag=release-1.8.0;destsuffix=${BPN}/gtest"
 
 S = "${WORKDIR}/${BPN}"
 EXTRA_OECMAKE += "-DGTEST_DIR=${S}/gtest"
@@ -18,25 +18,25 @@ EXTRA_OECMAKE += "-DDATA_DIR=/usr/share/${BPN}/media"
 inherit cmake pkgconfig
 
 FILES_${PN} = "\
-		${libdir}/libadk-mediaplayer.so"
+        ${libdir}/libadk-mediaplayer.so"
 
 FILES_${PN}-tests = "\
-		${bindir}/mediaplayer-test"
+        ${bindir}/mediaplayer-test"
 
 FILES_${PN}-dev = "\
-		${includedir}/adk/mediaplayer.h \
-		${libdir}/pkgconfig/adk-mediaplayer.pc"
+        ${includedir}/adk/mediaplayer.h \
+        ${libdir}/pkgconfig/adk-mediaplayer.pc"
 
 FILES_${PN}-dbg = "\
-		${bindir}/.debug/mediaplayer-cli \
-		${bindir}/.debug/mediaplayer-test \
-		${libdir}/.debug/libadk-mediaplayer.so"
+        ${bindir}/.debug/mediaplayer-cli \
+        ${bindir}/.debug/mediaplayer-test \
+        ${libdir}/.debug/libadk-mediaplayer.so"
 
 FILES_${PN}-data = "\
-		/usr/share/${BPN}/media/audio.ogg"
+        /usr/share/${BPN}/media/audio.ogg"
 
 FILES_${PN}-cli = "\
-		${bindir}/mediaplayer-cli"
+        ${bindir}/mediaplayer-cli"
 
 RDEPENDS_${PN} = "gstreamer1.0-plugins-base-playback \
                   gstreamer1.0-plugins-base-app \
