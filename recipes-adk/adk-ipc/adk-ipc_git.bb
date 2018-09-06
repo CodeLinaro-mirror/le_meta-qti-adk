@@ -3,6 +3,7 @@ SECTION = "examples"
 LICENSE = "BSD-3-Clause"
 DEPENDS = "glib-2.0 dbus-glib dbus-cpp"
 
+LIC_FILES_CHKSUM = "file://${COREBASE}/meta/files/common-licenses/${LICENSE};md5=550794465ba0ec5312d6919e203a55f9"
 FILESEXTRAPATHS_prepend := "${THISDIR}/files:"
 FILESPATH_prepend = "${WORKSPACE}/vendor/qcom/opensource/:"
 
