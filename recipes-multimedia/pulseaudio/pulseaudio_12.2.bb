@@ -5,6 +5,7 @@ SRC_URI = "file://external/pulseaudio/ \
            file://volatiles.04_pulse \
            file://pulseaudio.service \
            file://volatile-var-lib-pulse.service \
+           file://system-${BASEMACHINE}.pa \
 "
 
 S = "${WORKDIR}/external/pulseaudio"
