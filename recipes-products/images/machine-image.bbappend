@@ -1,1 +1,1 @@
-include ${BASEMACHINE}/${BASEMACHINE}-image.inc
+include ${BASEMACHINE}/${MACHINE}-image.inc
