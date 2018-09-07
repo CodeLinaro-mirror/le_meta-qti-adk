@@ -155,6 +155,10 @@ do_install_append() {
 	install -d ${D}${systemd_system_unitdir}
 	install -m 0644 ${WORKDIR}/pulseaudio.service ${D}${systemd_system_unitdir}
 	install -m 0644 ${WORKDIR}/volatile-var-lib-pulse.service ${D}${systemd_system_unitdir}
+
+	if [ ${BASEMACHINE} == "qcs40x" ] ; then
+		install -m 0644 ${WORKDIR}/system-${BASEMACHINE}.pa ${D}${sysconfdir}/pulse/system.pa
+	fi
 }
 
 USERADD_PACKAGES = "pulseaudio-server"
@@ -295,3 +299,4 @@ RDEPENDS_pulseaudio-server_append_qcs40x += "${@base_conditional('SITEINFO_BITS'
 RDEPENDS_pulseaudio-server_append_qcs40x += "${@base_conditional('SITEINFO_BITS', '32', ' pulseaudio-module-dbus-protocol', '', d)}"
 
 FILES_${PN}-module-qahw-card += "${datadir}/pulseaudio/qahw"
+
