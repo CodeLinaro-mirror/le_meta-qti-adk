@@ -1,0 +1,36 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 64f3a32..9eb0a34 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -28,21 +28,9 @@ if (NOT DEFINED DBUS_CPP_VERSION_MAJOR)
+     OUTPUT_VARIABLE DISTRO_CODENAME
+     OUTPUT_STRIP_TRAILING_WHITESPACE)
+ 
+-  # We explicitly ignore errors and only check if we are building for vivid.
+-  # For all other cases:
+-  #   - releases other than vivid
+-  #   - other distros
+-  #   - errors
+-  # we define the version to be 2.0.0
+-  if (${DISTRO_CODENAME} STREQUAL "vivid")
+-    set(DBUS_CPP_VERSION_MAJOR 4)
+-    set(DBUS_CPP_VERSION_MINOR 3)
+-    set(DBUS_CPP_VERSION_PATCH 0)
+-  else ()
+     set(DBUS_CPP_VERSION_MAJOR 5)
+     set(DBUS_CPP_VERSION_MINOR 0)
+     set(DBUS_CPP_VERSION_PATCH 0)
+-  endif()
+ endif()
+ 
+ message(STATUS "${CMAKE_PROJECT_NAME} ${DBUS_CPP_VERSION_MAJOR}.${DBUS_CPP_VERSION_MINOR}.${DBUS_CPP_VERSION_PATCH}")
+@@ -99,9 +87,6 @@ include_directories(
+ 
+ add_subdirectory(data)
+ add_subdirectory(doc)
+-add_subdirectory(examples)
+ add_subdirectory(include)
+ add_subdirectory(src)
+-add_subdirectory(tests)
+ 
+-enable_coverage_report(benchmark)

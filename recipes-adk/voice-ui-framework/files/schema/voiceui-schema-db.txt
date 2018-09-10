@@ -1,0 +1,78 @@
+pragma foreign_keys = ON;
+drop table if exists database_meta_table;
+drop table if exists config_table;
+drop table if exists meta_table;
+
+CREATE TABLE database_meta_table(key TEXT, value TEXT);
+CREATE TABLE config_table(key TEXT UNIQUE, value TEXT, value_default TEXT, meta_id INTEGER,read_only INTEGER,internal_only INTEGER,FOREIGN KEY(meta_id) REFERENCES meta_table(id));
+CREATE TABLE meta_table( id INTEGER PRIMARY KEY, description TEXT, value_type TEXT,  value_constraints TEXT);
+
+--* Metaid 1
+INSERT INTO meta_table(value_type,value_constraints,description) VALUES ("UKNOWN",NULL,"Default constraints for UKNOWN types");
+INSERT INTO config_table VALUES ("voiceui.num_clients", 2, 1, 1, 0, 0);
+INSERT INTO config_table VALUES ("voiceui.framework.default.client", 1, 0, 1, 0, 0);
+INSERT INTO config_table VALUES ("voiceui.ffv.num.of.mics", 3, 3, 1, 0, 0);
+INSERT INTO config_table VALUES ("voiceui.framework.num.of.fullclients", 1, 1, 1, 0, 0);
+INSERT INTO config_table VALUES ("voiceui.modular.asr.timeout", 5, 5, 1, 0, 0);
+
+--* Metaid 2
+INSERT INTO meta_table(value_type,value_constraints,description) VALUES ("bool",NULL,"Default constraints for UKNOWN types");
+INSERT INTO config_table VALUES ("voiceui.framework.status.enabled", 1, 1, 2, 0, 0);
+INSERT INTO config_table VALUES ("voiceui.framework.voice.dump.enabled", 1, 0, 2, 0, 0);
+INSERT INTO config_table VALUES ("voiceui.ffv.ecns.status", 1, 0, 2, 0, 0);
+INSERT INTO config_table VALUES ("voiceui.avs.enabled", 1, 0, 2, 0, 0);
+INSERT INTO config_table VALUES ("voiceui.avs.onboarded", 0, 0, 2, 0, 0);
+INSERT INTO config_table VALUES ("voiceui.cortana.enabled", 0, 0, 2, 0, 0);
+INSERT INTO config_table VALUES ("voiceui.gva.enabled", 0, 0, 2, 0, 0);
+INSERT INTO config_table VALUES ("voiceui.modular.enabled", 1, 0, 2, 0, 0);
+
+--* Metaid 3
+INSERT INTO meta_table(value_type,value_constraints,description) VALUES ("str",'{"list":["ARC","eARC"]}',"TV Input Map");
+INSERT INTO config_table VALUES ("voiceui.intent.source.tv", "ARC", "ARC", 3, 0, 0);
+
+--* Metaid 4
+INSERT INTO meta_table(value_type,value_constraints,description) VALUES ("str",NULL,"Default constraints for str type");
+INSERT INTO config_table VALUES ("voiceui.framework.voice.dump.path", "/data/voice-ui-framework", "/data", 4, 0, 0);
+
+--* Metaid 5
+INSERT INTO meta_table(value_type,value_constraints,description) VALUES ("float",NULL,"Default constraints for UKNOWN types");
+INSERT INTO config_table VALUES ("voiceui.ffv.sva.threshould", 1.1, 1.11, 5, 0, 0);
+INSERT INTO config_table VALUES ("voiceui.ffv.sva.streamingthreshould", 1.2, 1.11, 5, 0, 0);
+INSERT INTO config_table VALUES ("voiceui.ffv.sva.callthreshould", 1.3, 1.11, 5, 0, 0);
+INSERT INTO config_table VALUES ("voiceui.modular.asr.threshold", 1.4, 1.11, 5, 0, 0);
+INSERT INTO config_table VALUES ("voiceui.modular.asr.endingcount", 1.5, 1.11, 5, 0, 0);
+
+--* Metaid 6
+INSERT INTO meta_table(value_type,value_constraints,description) VALUES ("str",'{"list":["AVS","GVA","CORATANA"]}',"Full Solution Client Name");
+INSERT INTO "config_table" VALUES('voiceui.framework.fullclients.info.0.name','AVS','AVS',6,0,0);
+
+--* Metaid 7
+INSERT INTO meta_table(value_type,value_constraints,description) VALUES ("str",NULL,"Default constraints for UKNOWN types");
+INSERT INTO "config_table" VALUES('voiceui.framework.fullclients.info.0.version','1.8','1.8',7,0,0);
+
+INSERT INTO "config_table" VALUES("voiceui.avs.credentialfile","/data/AlexaClientConfig.json","/data",7,0,0);
+INSERT INTO "config_table" VALUES("voiceui.avs.clientid","amzn1.application-oa2-client.1a726446b84c43c191ee3ec166f0d338","amzn1.application-oa2-client.1a726446b84c43c191ee3ec166f0d338",7,0,0);
+INSERT INTO "config_table" VALUES("voiceui.avs.productid","QCReference","QCReference",7,0,0);
+INSERT INTO "config_table" VALUES("voiceui.avs.cblauthdb","/data/cblAuthDelegate.db","/data/cblAuthDelegate.db",7,0,0);
+INSERT INTO "config_table" VALUES("voiceui.avs.soundmodel","/data/alexa.uim","/data/alexa.uim",7,0,0);
+
+INSERT INTO "config_table" VALUES("voiceui.modular.soundmodel","/data/HeySnapDragon.uim","/data/HeySnapDragon.uim",7,0,0);
+INSERT INTO "config_table" VALUES("voiceui.modular.alertfile","/data/modalert.mp3","/data/modalert.mp3",7,0,0);
+
+INSERT INTO "config_table" VALUES("voiceui.modular.language.list","English,German,Spanish","English,German,Spanish",7,0,0);
+INSERT INTO "config_table" VALUES("voiceui.modular.language.selected","English","English",7,0,0);
+
+INSERT INTO "config_table" VALUES("voiceui.modular.asrprovider.list","QTI,ABC","QTI,ABC",7,0,0);
+INSERT INTO "config_table" VALUES("voiceui.modular.asrprovider.selected","QTI","QTI",7,0,0);
+
+INSERT INTO "config_table" VALUES("voiceui.modular.nluprovider.list","QTI,ABC","QTI,ABC",7,0,0);
+INSERT INTO "config_table" VALUES("voiceui.modular.nluprovider.selected","QTI","QTI",7,0,0);
+
+INSERT INTO "config_table" VALUES("voiceui.modular.ttsprovider.list","QTI,ABC","QTI,ABC",7,0,0);
+INSERT INTO "config_table" VALUES("voiceui.modular.ttsprovider.selected","QTI","QTI",7,0,0);
+
+--* Metaid 8
+INSERT INTO meta_table(value_type,value_constraints,description) VALUES ("str",'{"list":["US English", "UK English", "German", "Indian English", "Canadian English", "Japanese", " Australian english", "French"]}',"Locale");
+INSERT INTO "config_table" VALUES('voiceui.avs.locale','US English','US English',8,0,0);
+
+INSERT INTO database_meta_table(key,value) VALUES ("database_version","1.0");

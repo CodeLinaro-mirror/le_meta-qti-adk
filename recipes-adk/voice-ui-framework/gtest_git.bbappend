@@ -1,0 +1,2 @@
+SOLIBS = ".so"
+FILES_SOLIBSDEV = ""

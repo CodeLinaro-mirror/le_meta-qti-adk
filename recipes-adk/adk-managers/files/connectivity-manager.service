@@ -1,0 +1,18 @@
+[Unit]
+Description=QSAP Connectivity Manager
+Requires=dbus-launch.service
+After=dbus-launch.service
+After=btdaemon.service
+After=QCMAP_ConnectionManagerd.service
+
+
+[Service]
+Type=simple
+Restart=always
+RestartSec=5
+EnvironmentFile=/tmp/dbus-session
+ExecStart=/usr/bin/connectivity-manager
+
+[Install]
+WantedBy=multi-user.target
+

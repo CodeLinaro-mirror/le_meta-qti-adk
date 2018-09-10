@@ -1,0 +1,109 @@
+diff --git a/SConstruct b/SConstruct
+index 0da7e319c..0d87a2bad 100644
+--- a/SConstruct
++++ b/SConstruct
+@@ -63,25 +63,28 @@ build_dir = env.get('BUILD_DIR')
+ # Build 'resource' sub-project
+ SConscript(build_dir + 'resource/SConscript')
+ 
+-if target_os not in ['arduino','darwin','ios', 'android', 'msys_nt', 'windows']:
+-    SConscript(build_dir + 'examples/OICMiddle/SConscript')
++if (env.get('BUILD_SAMPLE')) == 'ON':
++    if target_os not in ['darwin','ios', 'android', 'msys_nt', 'windows']:
++        SConscript(build_dir + 'examples/OICMiddle/SConscript')
+ 
+ java_build = None
+ if (env.get('BUILD_JAVA') and env.get('JAVA_HOME')) or target_os == 'android':
+     java_build = SConscript(build_dir + 'java/SConscript')
+ 
+ # Build 'service' sub-project
+-service_build = SConscript(build_dir + 'service/SConscript')
++if (env.get('BUILD_SERVICES')):
++    service_build = SConscript(build_dir + 'service/SConscript')
+ 
+ if java_build:
+     Depends(service_build, java_build)
+ 
+ # Build other sub-projects
+-SConscript(dirs=[
+-    build_dir + 'cloud',
+-    build_dir + 'plugins',
+-    build_dir + 'bridging',
+-])
++if (env.get('BUILD_SERVICES')):
++    SConscript(dirs=[
++        build_dir + 'cloud',
++        build_dir + 'plugins',
++        build_dir + 'bridging',
++    ])
+ 
+ # Append target information to the help information (if needed)
+ # To see help info, execute:
+diff --git a/build_common/SConscript b/build_common/SConscript
+index 954bcc313..7a4b4990f 100755
+--- a/build_common/SConscript
++++ b/build_common/SConscript
+@@ -183,6 +183,12 @@ help_vars.AddVariables(
+                  'Build with sample',
+                  default='ON',
+                  allowed_values=('ON', 'OFF')),
++    BoolVariable('BUILD_IPCA',
++                 'Build with Procedural Client',
++                 default=False),
++    BoolVariable('BUILD_UNIT_TESTS',
++                 'Build Unit tests',
++                 default=False),
+     ('DEVICE_NAME',
+                  'Network display name for device (For Arduino)',
+                  device_name),
+@@ -206,6 +212,9 @@ help_vars.AddVariables(
+                  'Tizen Trace(T-trace) api availability',
+                  default='False',
+                  allowed_values=('True', 'False')),
++    BoolVariable('BUILD_SERVICES',
++                 'Build Service Layer',
++                 default=False),
+ )
+ 
+ ######################################################################
+@@ -780,6 +789,7 @@ if target_os == "yocto":
+     RELEASE packages for OIC.
+     '''
+     env.AppendUnique(CCFLAGS=['-g'])
++    env.AppendUnique(CCFLAGS=['-Os'])
+     '''
+     Additional flags to pass to the Yocto toolchain.
+     '''
+diff --git a/resource/SConscript b/resource/SConscript
+index 3ec59999c..535a807a9 100644
+--- a/resource/SConscript
++++ b/resource/SConscript
+@@ -46,17 +46,20 @@ if target_os not in ['arduino', 'darwin', 'ios']:
+     # Build liboc
+     SConscript('src/SConscript')
+ 
+-if target_os in ['windows', 'linux']:
+-    # Build IoTivity Procedural Client API
+-    SConscript('IPCA/SConscript')
++if (env.get('BUILD_IPCA')):
++    if target_os in ['windows', 'linux']:
++        # Build IoTivity Procedural Client API
++        SConscript('IPCA/SConscript')
+ 
+-if target_os not in ['arduino','darwin','ios','android']:
+-    # Build examples
+-    SConscript('examples/SConscript')
++if (env.get('BUILD_SAMPLE')) == 'ON':
++    if target_os not in ['arduino','darwin','ios','android']:
++        # Build examples
++        SConscript('examples/SConscript')
+ 
+ if target_os in ['linux', 'windows', 'darwin', 'msys_nt']:
+     if target_os == 'darwin':
+         env.Command('#/out/darwin/iotivity-csdk.framework', None, '#/tools/darwin/mkfwk_osx.sh')
+ 
+-    # Build C/C++ unit tests
+-    SConscript('unit_tests.scons')
++    if (env.get('BUILD_UNIT_TESTS')):
++        # Build C/C++ unit tests
++        SConscript('unit_tests.scons')

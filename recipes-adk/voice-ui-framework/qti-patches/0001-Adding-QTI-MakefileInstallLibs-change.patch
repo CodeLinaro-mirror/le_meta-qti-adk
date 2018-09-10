@@ -1,0 +1,14 @@
+---
+diff --git a/build/cmake/PrepareInstall.cmake b/build/cmake/PrepareInstall.cmake
+--- a/build/cmake/PrepareInstall.cmake	2018-06-08 11:25:17.461304800 -0700
++++ b/build/cmake/PrepareInstall.cmake	2018-06-08 11:23:43.693887300 -0700
+@@ -41,5 +41,6 @@
+ SET(PKG_CONFIG_CFLAGS       "-I\${includedir}")
+
+ # Set library and header files install directory
+-SET(ASDK_LIB_INSTALL_DIR     "${CMAKE_INSTALL_PREFIX}/lib")
++#SET(ASDK_LIB_INSTALL_DIR     "${CMAKE_INSTALL_PREFIX}/lib")
++SET(ASDK_LIB_INSTALL_DIR     "${CMAKE_INSTALL_LIBDIR}")
+ SET(ASDK_INCLUDE_INSTALL_DIR "${CMAKE_INSTALL_PREFIX}")
+-- 
+1.9.1

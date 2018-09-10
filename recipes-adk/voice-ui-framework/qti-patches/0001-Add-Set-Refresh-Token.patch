@@ -1,0 +1,40 @@
+diff --git a/CBLAuthDelegate/include/CBLAuthDelegate/CBLAuthDelegate.h b/CBLAuthDelegate_new/include/CBLAuthDelegate/CBLAuthDelegate.h
+--- a/Authorization/CBLAuthDelegate/include/CBLAuthDelegate/CBLAuthDelegate.h   2018-06-25 16:32:28.386236000 -0700
++++ b/Authorization/CBLAuthDelegate/include/CBLAuthDelegate/CBLAuthDelegate.h       2018-07-02 15:51:08.709424600 -0700
+@@ -104,6 +104,13 @@
+     void clearData() override;
+     /// @}
+
++    /**
++     * Set the current refresh token, and save it to storage.
++     *
++     * @param refreshToken The new refresh token value.
++     */
++    void setNewRefreshToken(const std::string& refreshToken);
++
+ private:
+     /**
+      * The Code-Based Linking authorization process has several stages.  This enum is used to track
+diff --git a/CBLAuthDelegate/src/CBLAuthDelegate.cpp b/CBLAuthDelegate_new/src/CBLAuthDelegate.cpp
+--- a/Authorization/CBLAuthDelegate/src/CBLAuthDelegate.cpp     2018-06-25 16:32:28.413808800 -0700
++++ b/Authorization/CBLAuthDelegate/src/CBLAuthDelegate.cpp 2018-07-02 15:51:18.521271900 -0700
+@@ -827,6 +827,15 @@
+     return m_isStopping;
+ }
+
++void CBLAuthDelegate::setNewRefreshToken(const std::string& refreshToken) {
++    ACSDK_DEBUG5(LX("setNewRefreshToken").sensitive("refreshToken", refreshToken));
++
++    m_refreshToken = refreshToken;
++    if (!m_storage->setRefreshToken(refreshToken)) {
++        ACSDK_ERROR(LX("failedToPersistNewRefreshToken (NEW)"));
++    }
++}
++
+ }  // namespace cblAuthDelegate
+ }  // namespace authorization
+ }  // namespace alexaClientSDK
+
+-- 
+1.9.1
+

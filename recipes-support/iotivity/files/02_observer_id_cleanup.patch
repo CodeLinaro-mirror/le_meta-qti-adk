@@ -1,0 +1,22 @@
+diff --git a/resource/csdk/stack/src/ocstack.c b/resource/csdk/stack/src/ocstack.c
+index ac2e6647f..222954363 100644
+--- a/resource/csdk/stack/src/ocstack.c
++++ b/resource/csdk/stack/src/ocstack.c
+@@ -709,7 +709,7 @@ OCStackResult OCStackFeedBack(CAToken_t token, uint8_t tokenLength, uint8_t stat
+                                                 (OCRequestHandle)NULL,
+                                                 OC_REST_NOMETHOD,
+                                                 &observer->devAddr,
+-                                                (OCResourceHandle)NULL,
++                                                (OCResourceHandle)observer->resource,
+                                                 NULL,
+                                                 PAYLOAD_TYPE_REPRESENTATION, OC_FORMAT_CBOR,
+                                                 NULL, 0, 0, NULL,
+@@ -766,7 +766,7 @@ OCStackResult OCStackFeedBack(CAToken_t token, uint8_t tokenLength, uint8_t stat
+                                                     (OCRequestHandle)NULL,
+                                                     OC_REST_NOMETHOD,
+                                                     &observer->devAddr,
+-                                                    (OCResourceHandle)NULL,
++                                                    (OCResourceHandle)observer->resource,
+                                                     NULL,
+                                                     PAYLOAD_TYPE_REPRESENTATION, OC_FORMAT_CBOR,
+                                                     NULL, 0, 0, NULL,
