@@ -46,7 +46,8 @@ inherit cmake pkgconfig systemd
 
 do_install_append() {
     install -d ${D}${base_sbindir}
-    install -m 0755 ${S}/connectivity-manager/src/wifi-control/wifi_config_update ${D}${base_sbindir}
+    install -m 0755 ${S}/connectivity-manager/src/wifi-control/adk_wifi_config_update ${D}${base_sbindir}
+    install -m 0755 ${S}/connectivity-manager/src/wifi-control/adk_wifi_wpa_supplicant_update ${D}${base_sbindir}
 
     install -d ${D}${systemd_system_unitdir}
     install -m 0644 ${WORKDIR}/connectivity-manager.service ${D}${systemd_system_unitdir}
