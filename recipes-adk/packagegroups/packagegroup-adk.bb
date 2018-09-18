@@ -38,3 +38,4 @@ RDEPENDS_packagegroup-adk-utils = " \
     adk-mediaplayer-lib-cli \
     pulseaudio-misc \
     "
+
