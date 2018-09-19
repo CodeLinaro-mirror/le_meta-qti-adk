@@ -2,7 +2,7 @@ DESCRIPTION = "QTI Voice UI Framework"
 LICENSE = "BSD-3-Clause"
 LIC_FILES_CHKSUM = "file://${COREBASE}/meta/files/common-licenses/${LICENSE};md5=550794465ba0ec5312d6919e203a55f9"
 
-PR = "r11"
+PR = "r13"
 WORKSPACE_VUIFWORKDIR = "adk-voice-ui-framework"
 
 FILESPATH_prepend = "${WORKSPACE}/vendor/qcom/opensource:"
@@ -10,7 +10,7 @@ FILESPATH_prepend = "${WORKSPACE}/vendor/qcom/opensource:"
 SRC_URI = "\
             file://${WORKSPACE_VUIFWORKDIR} \
             file://voiceUI.service \
-            file://sdk_setup/full/avs/alexa.uim \
+            file://sdk_setup/full/avs/sm3_gmm_0703_cnn_jan08_Alexa.uim\
             file://schema/voiceui-schema-db.txt \
           "
 
@@ -103,7 +103,7 @@ do_install_append_class-target() {
 
     #AVS Setup Files
     if ${@bb.utils.contains('PACKAGECONFIG', 'avs', 'true', 'false', d)}; then
-        install -m 0644 ${WORKDIR}/sdk_setup/full/avs/alexa.uim ${D}${userfsdatadir}/voice-ui-framework
+        install -m 0644 ${WORKDIR}/sdk_setup/full/avs/sm3_gmm_0703_cnn_jan08_Alexa.uim ${D}${userfsdatadir}/voice-ui-framework
         install -m 0644 ${WORKDIR}/med_system_alerts_melodic_01._TTH_.mp3 ${D}${userfsdatadir}/voice-ui-framework
         install -m 0644 ${WORKDIR}/med_system_alerts_melodic_02._TTH_.mp3 ${D}${userfsdatadir}/voice-ui-framework
         install -m 0644 ${WORKDIR}/med_system_alerts_melodic_01_short._TTH_.wav ${D}${userfsdatadir}/voice-ui-framework
