@@ -33,7 +33,9 @@ FILES_${PN}-dbg = "\
         ${libdir}/.debug/libadk-mediaplayer.so"
 
 FILES_${PN}-data = "\
-        /usr/share/${BPN}/media/audio.ogg"
+        /usr/share/${BPN}/media/audio.ogg \
+        /usr/share/${BPN}/media/audio.m4a \
+        /usr/share/${BPN}/media/image.png"
 
 FILES_${PN}-cli = "\
         ${bindir}/mediaplayer-cli"
