@@ -39,8 +39,6 @@ do_install_append() {
 
   install -d ${D}${systemd_system_unitdir}
   install -m 0644 ${WORKDIR}/dbus-launch.service ${D}${systemd_system_unitdir}
-
-  rm -rf ${D}${bindir}/*.py
 }
 
 SYSTEMD_SERVICE_${PN} = "dbus-launch.service"
