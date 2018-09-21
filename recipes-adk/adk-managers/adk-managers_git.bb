@@ -2,7 +2,7 @@ SUMMARY = "ADK software managers project"
 SECTION = "base"
 LICENSE = "BSD-3-Clause"
 LIC_FILES_CHKSUM = "file://${COREBASE}/meta/files/common-licenses/${LICENSE};md5=550794465ba0ec5312d6919e203a55f9"
-DEPENDS = "adk-utils adk-config adk-ipc data dsutils qmi qmi-framework libnl pulseaudio"
+DEPENDS = "adk-utils adk-config adk-ipc data dsutils qmi qmi-framework libnl pulseaudio adk-mediaplayer-lib"
 
 FILESEXTRAPATHS_prepend := "${THISDIR}/files:"
 FILESPATH_prepend = "${WORKSPACE}/vendor/qcom/opensource/:"
@@ -22,7 +22,7 @@ S = "${WORKDIR}/adk-managers"
 DISPLAY_SERVER_ROOT="/www/display/"
 
 
-RDEPEND_${PN} = "data dsutils qmi qmi-framework libnl btdaemon lighttpd lighttpd-module-rewrite"
+RDEPEND_${PN} = "data dsutils qmi qmi-framework libnl btdaemon lighttpd lighttpd-module-rewrite pulseaudio adk-mediaplayer-lib"
 
 EXTRA_OECMAKE = " \
                  -DCONFIG_RULES_DB="/data/adk.rules.db" \
