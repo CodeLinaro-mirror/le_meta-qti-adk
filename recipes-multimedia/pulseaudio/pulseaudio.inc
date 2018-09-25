@@ -274,6 +274,9 @@ RDEPENDS_pulseaudio-server += "\
 
 EXTRA_OECONF += "--disable-gsettings"
 
+# Explicitly add Bluetooth support coming in from bt-daemon
+PACKAGECONFIG_append += "bluez5"
+
 # Explicitly create this directory for the volatile bind mount to work
 FILES_${PN}-server += "/var/lib/pulse"
 

@@ -7,13 +7,24 @@ PACKAGE_ARCH = "${MACHINE_ARCH}"
 inherit packagegroup
 
 PACKAGES = " \
-    packagegroup-adk-system \
+    packagegroup-adk-gstreamer \
+    packagegroup-adk-pulseaudio \
     "
 
 # For multilib systems, we pick up 32- and 64-bit versions of these packages
-RDEPENDS_packagegroup-adk-system = " \
+RDEPENDS_packagegroup-adk-gstreamer = " \
     gstreamer1.0-plugins-base \
     gstreamer1.0-plugins-good \
     gstreamer1.0-plugins-bad \
     gstreamer1.0-libav \
+    "
+
+# PulseAudio server + plugins we want to ship
+RDEPENDS_packagegroup-adk-pulseaudio = " \
+    pulseaudio-server \
+    pulseaudio-module-bluetooth-policy \
+    pulseaudio-module-bluetooth-discover \
+    pulseaudio-module-bluez5-discover \
+    pulseaudio-module-bluez5-device \
+    pulseaudio-module-loopback \
     "
