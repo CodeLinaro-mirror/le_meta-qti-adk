@@ -15,6 +15,7 @@ FILES_${PN} += "${userfsdatadir}/adk.rules.db \
                 ${userfsdatadir}/adk.led.db \
                 ${userfsdatadir}/allplay.db \
                 ${userfsdatadir}/spotify.db \
+                ${userfsdatadir}/iotsys.db \
                "
 inherit allarch
 
@@ -30,4 +31,5 @@ do_install() {
   install -m 0644 ${WORKDIR}/adk-data/adk.led.db ${D}${userfsdatadir}/adk.led.db
   install -m 0644 ${WORKDIR}/adk-data/allplay.db ${D}${userfsdatadir}/allplay.db
   install -m 0644 ${WORKDIR}/adk-data/spotify.db ${D}${userfsdatadir}/spotify.db
+  install -m 0644 ${WORKDIR}/adk-data/iotsys.db ${D}${userfsdatadir}/iotsys.db
 }
