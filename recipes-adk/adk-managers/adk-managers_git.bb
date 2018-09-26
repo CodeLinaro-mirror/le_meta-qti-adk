@@ -26,8 +26,12 @@ SRC_URI = "file://adk-managers/ \
 S = "${WORKDIR}/adk-managers"
 DISPLAY_SERVER_ROOT="/www/display/"
 
+RDEPENDS_${PN} = "data dsutils qmi qmi-framework libnl lighttpd lighttpd-module-rewrite pulseaudio adk-mediaplayer-lib"
 
-RDEPEND_${PN} = "data dsutils qmi qmi-framework libnl btdaemon lighttpd lighttpd-module-rewrite pulseaudio adk-mediaplayer-lib"
+# BT-daemon is added to RDEPENDS if BT control feature is enabled in Connectivity Manager
+CONNECTIVITY_MANAGER_BT_CONTROL_ENABLED ??= "OFF"
+RDEPENDS_${PN} += "${@ 'btdaemon' if d.getVar('CONNECTIVITY_MANAGER_BT_CONTROL_ENABLED') == "ON" else ''}"
+
 
 EXTRA_OECMAKE = " \
                  -DCONFIG_RULES_DB="/data/adk.rules.db" \
@@ -39,6 +43,7 @@ EXTRA_OECMAKE = " \
                  -DCONFIG_DEVICE_DB="/data/adk.device.db" \
                  -DCONFIG_LED_DB="/data/adk.led.db" \
                  -DWITH_CONNECTIVITY_MANAGER=ON \
+                 -DWITH_CONNECTIVITY_MANAGER_BT_CONTROL=${CONNECTIVITY_MANAGER_BT_CONTROL_ENABLED} \
                  -DWITH_TESTS=OFF \
                 "
 TARGET_CPPFLAGS += " \
