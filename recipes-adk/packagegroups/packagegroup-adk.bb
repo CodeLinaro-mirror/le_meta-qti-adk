@@ -27,6 +27,7 @@ RDEPENDS_packagegroup-adk-system = " \
 
 RDEPENDS_packagegroup-adk = " \
     packagegroup-adk-system \
+    adk-managers \
     voice-ui-framework \
     "
 
@@ -38,3 +39,4 @@ RDEPENDS_packagegroup-adk-utils = " \
     adk-mediaplayer-lib-cli \
     pulseaudio-misc \
     "
+

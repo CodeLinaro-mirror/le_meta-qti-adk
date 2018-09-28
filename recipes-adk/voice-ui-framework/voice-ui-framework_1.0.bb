@@ -42,7 +42,7 @@ PACKAGECONFIG[unittests] = ",,gtest,gtest"
 #TBD for Vipertooth
 DEPENDS += "${@bb.utils.contains('MACHINE', 'apq8009', 'curl adk-config adk-ipc jsoncpp gstreamer1.0 gstreamer1.0-plugins-base pa-qti-soundtrigger', '', d)} \
             ${@bb.utils.contains('MACHINE', 'apq8017', 'curl adk-config adk-ipc jsoncpp gstreamer1.0 gstreamer1.0-plugins-base pa-qti-soundtrigger', '', d)} \
-            ${@bb.utils.contains('BASEMACHINE', 'qcs40x', 'curl adk-config adk-ipc jsoncpp gstreamer1.0 gstreamer1.0-plugins-base pa-qti-soundtrigger', '', d)} \
+            ${@bb.utils.contains('BASEMACHINE', 'qcs40x', 'curl adk-config adk-ipc jsoncpp gstreamer1.0 gstreamer1.0-plugins-base pa-qti-soundtrigger system-media', '', d)} \
            "
 
 RDEPENDS_${PN} += "${@bb.utils.contains('MACHINE', 'apq8009', 'jsoncpp', '', d)} \

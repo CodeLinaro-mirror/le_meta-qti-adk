@@ -1,7 +1,8 @@
-SUMMARY = "QSAP modules project"
-SECTION = "examples"
+SUMMARY = "ADK software managers project"
+SECTION = "base"
 LICENSE = "BSD-3-Clause"
-DEPENDS = "adk-utils adk-config adk-ipc data dsutils qmi qmi-framework libnl pulseaudio"
+LIC_FILES_CHKSUM = "file://${COREBASE}/meta/files/common-licenses/${LICENSE};md5=550794465ba0ec5312d6919e203a55f9"
+DEPENDS = "adk-utils adk-config adk-ipc data dsutils qmi qmi-framework libnl pulseaudio adk-mediaplayer-lib"
 
 FILESEXTRAPATHS_prepend := "${THISDIR}/files:"
 FILESPATH_prepend = "${WORKSPACE}/vendor/qcom/opensource/:"
@@ -21,7 +22,7 @@ S = "${WORKDIR}/adk-managers"
 DISPLAY_SERVER_ROOT="/www/display/"
 
 
-RDEPEND_${PN} = "data dsutils qmi qmi-framework libnl btdaemon lighttpd lighttpd-module-rewrite"
+RDEPEND_${PN} = "data dsutils qmi qmi-framework libnl btdaemon lighttpd lighttpd-module-rewrite pulseaudio adk-mediaplayer-lib"
 
 EXTRA_OECMAKE = " \
                  -DCONFIG_RULES_DB="/data/adk.rules.db" \
@@ -46,7 +47,8 @@ inherit cmake pkgconfig systemd
 
 do_install_append() {
     install -d ${D}${base_sbindir}
-    install -m 0755 ${S}/connectivity-manager/src/wifi-control/wifi_config_update ${D}${base_sbindir}
+    install -m 0755 ${S}/connectivity-manager/src/wifi-control/adk_wifi_config_update ${D}${base_sbindir}
+    install -m 0755 ${S}/connectivity-manager/src/wifi-control/adk_wifi_wpa_supplicant_update ${D}${base_sbindir}
 
     install -d ${D}${systemd_system_unitdir}
     install -m 0644 ${WORKDIR}/connectivity-manager.service ${D}${systemd_system_unitdir}
