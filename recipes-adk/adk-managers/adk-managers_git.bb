@@ -3,6 +3,11 @@ SECTION = "base"
 LICENSE = "BSD-3-Clause"
 LIC_FILES_CHKSUM = "file://${COREBASE}/meta/files/common-licenses/${LICENSE};md5=550794465ba0ec5312d6919e203a55f9"
 DEPENDS = "adk-utils adk-config adk-ipc data dsutils qmi qmi-framework libnl pulseaudio adk-mediaplayer-lib"
+# The following dependencies are to fix the compilation when using the prebuilt
+# version of "data" (missing header, missing libraries), likely caused by a bug
+# in the way tasks dependencies are computed by bitbake when using a prebuilt
+# package, like its dependencies are not correctly inherited/computed.
+DEPENDS += "common configdb xmllib diag time-genoff"
 
 FILESEXTRAPATHS_prepend := "${THISDIR}/files:"
 FILESPATH_prepend = "${WORKSPACE}/vendor/qcom/opensource/:"
