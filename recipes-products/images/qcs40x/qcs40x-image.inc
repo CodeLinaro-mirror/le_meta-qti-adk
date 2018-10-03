@@ -10,5 +10,6 @@ IMAGE_INSTALL += "${@bb.utils.contains('MULTILIB_VARIANTS', 'lib32', 'lib32-puls
 # If we're multilib, add 32-bit system dependencies as well (in this case
 # 64-bit comes from packagegroup-adk's dependencies)
 IMAGE_INSTALL += "${@bb.utils.contains('MULTILIB_VARIANTS', 'lib32', 'lib32-packagegroup-adk-system', '', d)}"
+IMAGE_INSTALL += "packagegroup-adk-system"
 
 IMAGE_INSTALL_remove = "lib32-alexa-voice-client alexa-voice-client"
