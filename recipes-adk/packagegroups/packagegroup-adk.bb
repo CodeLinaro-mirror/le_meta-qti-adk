@@ -13,12 +13,8 @@ PACKAGES = " \
     packagegroup-adk-utils \
     "
 
+# For multilib systems, we pick up 32- and 64-bit versions of these packages
 RDEPENDS_packagegroup-adk-system = " \
-    lib32-pulseaudio-server \
-    lib32-gstreamer1.0-plugins-base \
-    lib32-gstreamer1.0-plugins-good \
-    lib32-gstreamer1.0-plugins-bad \
-    lib32-gstreamer1.0-libav \
     gstreamer1.0-plugins-base \
     gstreamer1.0-plugins-good \
     gstreamer1.0-plugins-bad \

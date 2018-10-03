@@ -54,9 +54,14 @@ INSERT INTO "config_table" VALUES("voiceui.avs.credentialfile","/data/AlexaClien
 INSERT INTO "config_table" VALUES("voiceui.avs.clientid","amzn1.application-oa2-client.1a726446b84c43c191ee3ec166f0d338","amzn1.application-oa2-client.1a726446b84c43c191ee3ec166f0d338",7,0,0);
 INSERT INTO "config_table" VALUES("voiceui.avs.productid","QCReference","QCReference",7,0,0);
 INSERT INTO "config_table" VALUES("voiceui.avs.cblauthdb","/data/cblAuthDelegate.db","/data/cblAuthDelegate.db",7,0,0);
-INSERT INTO "config_table" VALUES("voiceui.avs.soundmodel","/data/alexa.uim","/data/alexa.uim",7,0,0);
+INSERT INTO "config_table" VALUES("voiceui.avs.soundmodel","/data/voice-ui-framework/sm3_gmm_0703_cnn_jan08_Alexa.uim","/data/voice-ui-framework/sm3_gmm_0703_cnn_jan08_Alexa.uim",7,0,0);
+INSERT INTO "config_table" VALUES("voiceui.avs.stage1.confidence","0","0",7,0,0);
+INSERT INTO "config_table" VALUES("voiceui.avs.stage2.confidence","40","40",7,0,0);
 
 INSERT INTO "config_table" VALUES("voiceui.modular.soundmodel","/data/HeySnapDragon.uim","/data/HeySnapDragon.uim",7,0,0);
+INSERT INTO "config_table" VALUES("voiceui.modular.stage1.confidence","1","0",7,0,0);
+INSERT INTO "config_table" VALUES("voiceui.modular.stage2.confidence","41","40",7,0,0);
+
 INSERT INTO "config_table" VALUES("voiceui.modular.alertfile","/data/modalert.mp3","/data/modalert.mp3",7,0,0);
 
 INSERT INTO "config_table" VALUES("voiceui.modular.language.list","English,German,Spanish","English,German,Spanish",7,0,0);
@@ -70,6 +75,8 @@ INSERT INTO "config_table" VALUES("voiceui.modular.nluprovider.selected","QTI","
 
 INSERT INTO "config_table" VALUES("voiceui.modular.ttsprovider.list","QTI,ABC","QTI,ABC",7,0,0);
 INSERT INTO "config_table" VALUES("voiceui.modular.ttsprovider.selected","QTI","QTI",7,0,0);
+
+INSERT INTO "config_table" VALUES("voiceui.framework.clientconcurrency","true","true",7,0,0);
 
 --* Metaid 8
 INSERT INTO meta_table(value_type,value_constraints,description) VALUES ("str",'{"list":["US English", "UK English", "German", "Indian English", "Canadian English", "Japanese", " Australian english", "French"]}',"Locale");

@@ -1,0 +1,27 @@
+diff -Naur a/CapabilityAgents/SpeakerManager/src/SpeakerManager.cpp b/CapabilityAgents/SpeakerManager/src/SpeakerManager.cpp
+--- a/CapabilityAgents/SpeakerManager/src/SpeakerManager.cpp	2018-06-28 03:14:18.000000000 +0530
++++ b/CapabilityAgents/SpeakerManager/src/SpeakerManager.cpp	2018-09-26 10:39:32.176544900 +0530
+@@ -504,6 +504,7 @@
+         if (!speaker->setVolume(volume)) {
+             return false;
+         }
++        break;
+     }
+ 
+     SpeakerInterface::SpeakerSettings settings;
+@@ -562,6 +563,7 @@
+         if (!speaker->adjustVolume(delta)) {
+             return false;
+         }
++        break;
+     }
+ 
+     if (!validateSpeakerSettingsConsistency(type, &settings)) {
+@@ -611,6 +613,7 @@
+         if (!speaker->setMute(mute)) {
+             return false;
+         }
++        break;
+     }
+ 
+     SpeakerInterface::SpeakerSettings settings;
