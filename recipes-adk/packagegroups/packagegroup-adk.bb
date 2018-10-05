@@ -25,5 +25,6 @@ RDEPENDS_packagegroup-adk-tests = " \
 RDEPENDS_packagegroup-adk-utils = " \
     adk-mediaplayer-lib-cli \
     pulseaudio-misc \
+    adk-message-service-utils \
     "
 

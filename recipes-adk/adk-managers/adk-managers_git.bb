@@ -2,7 +2,7 @@ SUMMARY = "ADK software managers project"
 SECTION = "base"
 LICENSE = "BSD-3-Clause"
 LIC_FILES_CHKSUM = "file://${COREBASE}/meta/files/common-licenses/${LICENSE};md5=550794465ba0ec5312d6919e203a55f9"
-DEPENDS = "adk-utils adk-config adk-ipc data dsutils qmi qmi-framework libnl pulseaudio adk-mediaplayer-lib"
+DEPENDS = "adk-utils adk-config adk-ipc data dsutils qmi qmi-framework libnl pulseaudio adk-mediaplayer-lib adk-messages adk-message-service"
 # The following dependencies are to fix the compilation when using the prebuilt
 # version of "data" (missing header, missing libraries), likely caused by a bug
 # in the way tasks dependencies are computed by bitbake when using a prebuilt
@@ -26,7 +26,7 @@ SRC_URI = "file://adk-managers/ \
 S = "${WORKDIR}/adk-managers"
 DISPLAY_SERVER_ROOT="/www/display/"
 
-RDEPENDS_${PN} = "data dsutils qmi qmi-framework libnl lighttpd lighttpd-module-rewrite pulseaudio adk-mediaplayer-lib"
+RDEPENDS_${PN} = "data dsutils qmi qmi-framework libnl lighttpd lighttpd-module-rewrite pulseaudio adk-mediaplayer-lib adk-messages adk-message-service"
 
 # BT-daemon is added to RDEPENDS if BT control feature is enabled in Connectivity Manager
 CONNECTIVITY_MANAGER_BT_CONTROL_ENABLED ??= "ON"
