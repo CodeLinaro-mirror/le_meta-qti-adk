@@ -58,8 +58,8 @@ INSERT INTO "config_table" VALUES("voiceui.avs.soundmodel","/data/voice-ui-frame
 INSERT INTO "config_table" VALUES("voiceui.avs.stage1.confidence","0","0",7,0,0);
 INSERT INTO "config_table" VALUES("voiceui.avs.stage2.confidence","40","40",7,0,0);
 
-INSERT INTO "config_table" VALUES("voiceui.modular.soundmodel","/data/HeySnapDragon.uim","/data/HeySnapDragon.uim",7,0,0);
-INSERT INTO "config_table" VALUES("voiceui.modular.stage1.confidence","1","0",7,0,0);
+INSERT INTO "config_table" VALUES("voiceui.modular.soundmodel","/data/voice-ui-framework/HeySnapdragon.uim","/data/voice-ui-framework/HeySnapdragon.uim",7,0,0);
+INSERT INTO "config_table" VALUES("voiceui.modular.stage1.confidence","60","0",7,0,0);
 INSERT INTO "config_table" VALUES("voiceui.modular.stage2.confidence","41","40",7,0,0);
 
 INSERT INTO "config_table" VALUES("voiceui.modular.alertfile","/data/modalert.mp3","/data/modalert.mp3",7,0,0);
