@@ -35,6 +35,7 @@ RDEPENDS_${PN} += "${@ 'btdaemon' if d.getVar('CONNECTIVITY_MANAGER_BT_CONTROL_E
 
 EXTRA_OECMAKE = " \
                  -DCONFIG_RULES_DB="/data/adk.rules.db" \
+                 -DCONFIG_AUDIO_DB="/data/adk.audiomanager.db" \
                  -DCONFIG_CORE_DB="/data/adk.core.db" \
                  -DCONFIG_BUTTON_DB="/data/adk.button.db" \
                  -DCONFIG_CONNECTIVITY_WIFI_DB="/data/adk.connectivity.wifi.db" \
