@@ -2,7 +2,7 @@ DESCRIPTION = "QTI Voice UI Framework"
 LICENSE = "BSD-3-Clause"
 LIC_FILES_CHKSUM = "file://${COREBASE}/meta/files/common-licenses/${LICENSE};md5=550794465ba0ec5312d6919e203a55f9"
 
-PR = "r15"
+PR = "r16"
 WORKSPACE_VUIFWORKDIR = "adk-voice-ui-framework"
 
 FILESPATH_prepend = "${WORKSPACE}/vendor/qcom/opensource:"
@@ -26,7 +26,7 @@ inherit cmake systemd
 #unit tests would add required dependency of gtest on to the platform
 #TODO: By default,voice-ui-framework is configured with unit tests 
 
-PACKAGECONFIG ??= "avs"
+PACKAGECONFIG ??= "avs modular-client unittests"
 PACKAGECONFIG_class-native ??= ""
 
 #Syntax : PACKAGECONFIG[f1] = "--with-f1,--without-f1,build-deps-f1,rt-deps-f1"
