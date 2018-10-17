@@ -16,6 +16,7 @@ RDEPENDS_packagegroup-adk-gstreamer = " \
     gstreamer1.0-plugins-base \
     gstreamer1.0-plugins-good \
     gstreamer1.0-plugins-bad \
+    gstreamer1.0-plugins-ugly-asf \
     gstreamer1.0-libav \
     "
 
