@@ -2,7 +2,7 @@ DESCRIPTION = "QTI Voice UI Framework"
 LICENSE = "BSD-3-Clause"
 LIC_FILES_CHKSUM = "file://${COREBASE}/meta/files/common-licenses/${LICENSE};md5=550794465ba0ec5312d6919e203a55f9"
 
-PR = "r16"
+PR = "r17"
 WORKSPACE_VUIFWORKDIR = "adk-voice-ui-framework"
 
 FILESPATH_prepend = "${WORKSPACE}/vendor/qcom/opensource:"
@@ -10,9 +10,8 @@ FILESPATH_prepend = "${WORKSPACE}/vendor/qcom/opensource:"
 SRC_URI = "\
             file://${WORKSPACE_VUIFWORKDIR} \
             file://voiceUI.service \
-            file://sdk_setup/modular/asr-nlu/qualcomm/model.english.1.0_1.1.2.fixed.svd.asr \
-            file://sdk_setup/modular/asr-nlu/qualcomm/HeySnapdragon.uim \
-            file://sdk_setup/full/avs/sm3_gmm_0703_cnn_jan08_Alexa.uim\
+            file://sdk_setup/modular/asr-nlu/qualcomm \
+            file://sdk_setup/full/avs \
             file://schema/voiceui-schema-db.txt \
           "
 
@@ -103,11 +102,14 @@ do_install_append_class-target() {
     install -m 0644 ${WORKDIR}/voiceUI.service -D ${D}${systemd_system_unitdir}
 
     install -d ${D}${userfsdatadir}/voice-ui-framework
+    install -d ${D}${datadir}/sounds/vipertooth
 
     #modular-client Setup Files
     if ${@bb.utils.contains('PACKAGECONFIG', 'modular-client', 'true', 'false', d)}; then
         install -m 0644 ${WORKDIR}/sdk_setup/modular/asr-nlu/qualcomm/HeySnapdragon.uim ${D}${userfsdatadir}/voice-ui-framework
         install -m 0644 ${WORKDIR}/sdk_setup/modular/asr-nlu/qualcomm/model.english.1.0_1.1.2.fixed.svd.asr ${D}${userfsdatadir}/voice-ui-framework
+        install -m 0644 ${WORKDIR}/sdk_setup/full/avs/voice_prompts/Alexa_*.mp3 ${D}${datadir}/sounds/vipertooth
+        install -m 0644 ${WORKDIR}/sdk_setup/modular/asr-nlu/qualcomm/canned_mp3_files/*.mp3 ${D}${userfsdatadir}/voice-ui-framework
     fi
     #AVS Setup Files
     if ${@bb.utils.contains('PACKAGECONFIG', 'avs', 'true', 'false', d)}; then
@@ -134,6 +136,7 @@ FILES_${PN}-dbg += "${@bb.utils.contains('PACKAGECONFIG', 'unittests', '${userfs
 FILES_${PN} += " \
     ${systemd_system_unitdir} \
     ${userfsdatadir} \
+    ${datadir} \
     "
 
 SYSTEMD_SERVICE_${PN} = "voiceUI.service"
