@@ -20,6 +20,7 @@ RDEPENDS_packagegroup-adk = " \
 
 RDEPENDS_packagegroup-adk-tests = " \
     adk-mediaplayer-lib-tests \
+    voice-ui-framework-tests \
     "
 
 RDEPENDS_packagegroup-adk-utils = " \
