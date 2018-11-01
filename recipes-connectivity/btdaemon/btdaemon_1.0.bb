@@ -8,15 +8,15 @@ ${LICENSE};md5=89aea4e17d99a7cacdbeed46a0096b10"
 
 FILESPATH =+ "${WORKSPACE}:"
 SRC_URI = " \
-        file://qcom-opensource/bt/btdaemon/ \
+        file://vendor/qcom/opensource/bt-daemon/ \
         file://btdaemon.conf \
         file://btdaemon.service \
         file://btproperty.service \
         "
 
-S = "${WORKDIR}/qcom-opensource/bt/btdaemon/"
+S = "${WORKDIR}/vendor/qcom/opensource/bt-daemon/"
 
-DEPENDS = "libhardware btvendorhal systemd"
+DEPENDS = "systemd fluoride"
 RDEPENDS_${PN} = "libsystemd"
 
 CPPFLAGS_append = " -DUSE_LIBHW_AOSP"
@@ -25,7 +25,7 @@ EXTRA_OECONF = "--enable-target=${BASEMACHINE}"
 
 FILES_${PN} += " \
         ${systemd_system_unitdir} \
-        ${datadir} \
+        ${sysconfdir} \
         "
 
 do_install_append() {
@@ -33,7 +33,7 @@ do_install_append() {
         install -m 0644 ${WORKDIR}/btdaemon.service ${D}${systemd_system_unitdir}
         install -m 0644 ${WORKDIR}/btproperty.service ${D}${systemd_system_unitdir}
 
-        install -d ${D}/${datadir}/dbus-1/system.d/
+        install -d ${D}/${sysconfdir}/dbus-1/system.d/
         install -m 0644 ${WORKDIR}/btdaemon.conf ${D}${sysconfdir}/dbus-1/system.d/
 }
 
