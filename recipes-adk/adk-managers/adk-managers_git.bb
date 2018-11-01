@@ -29,7 +29,7 @@ DISPLAY_SERVER_ROOT="/www/display/"
 RDEPENDS_${PN} = "data dsutils qmi qmi-framework libnl lighttpd lighttpd-module-rewrite pulseaudio adk-mediaplayer-lib"
 
 # BT-daemon is added to RDEPENDS if BT control feature is enabled in Connectivity Manager
-CONNECTIVITY_MANAGER_BT_CONTROL_ENABLED ??= "OFF"
+CONNECTIVITY_MANAGER_BT_CONTROL_ENABLED ??= "ON"
 RDEPENDS_${PN} += "${@ 'btdaemon' if d.getVar('CONNECTIVITY_MANAGER_BT_CONTROL_ENABLED') == "ON" else ''}"
 
 
