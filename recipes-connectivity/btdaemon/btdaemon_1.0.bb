@@ -16,7 +16,7 @@ SRC_URI = " \
 
 S = "${WORKDIR}/vendor/qcom/opensource/bt-daemon/"
 
-DEPENDS = "systemd fluoride"
+DEPENDS = "systemd fluoride adk-utils"
 RDEPENDS_${PN} = "libsystemd"
 
 CPPFLAGS_append = " -DUSE_LIBHW_AOSP"
