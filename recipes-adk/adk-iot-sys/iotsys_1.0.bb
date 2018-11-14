@@ -11,8 +11,8 @@ SRC_URI = "\
 SRC_DIR = "${WORKSPACE}/vendor/qcom/opensource/adk-iot-sys/"
 S = "${WORKDIR}/adk-iot-sys/"
 
-DEPENDS = "adk-ipc adk-config iotivity gtest"
-RDEPENDS_${PN} += "iotivity adk-managers"
+DEPENDS = "adk-message-service adk-config iotivity gtest"
+RDEPENDS_${PN} += "iotivity adk-managers adk-message-service"
 
 EXTRA_OECMAKE += "-DCONFIG_FILENAME=${userfsdatadir}/iotsys.db"
 
