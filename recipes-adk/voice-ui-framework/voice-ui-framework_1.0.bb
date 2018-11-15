@@ -2,7 +2,7 @@ DESCRIPTION = "QTI Voice UI Framework"
 LICENSE = "BSD-3-Clause"
 LIC_FILES_CHKSUM = "file://${COREBASE}/meta/files/common-licenses/${LICENSE};md5=550794465ba0ec5312d6919e203a55f9"
 
-PR = "r18"
+PR = "r19"
 WORKSPACE_VUIFWORKDIR = "adk-voice-ui-framework"
 
 FILESPATH_prepend = "${WORKSPACE}/vendor/qcom/opensource:"
@@ -23,7 +23,7 @@ inherit cmake systemd
 #e.g. to add cortana add PACKAGECONFIG_append_pn-voice-ui-framework = " cortana"
 
 
-PACKAGECONFIG ??= "avs"
+PACKAGECONFIG ??= ""
 PACKAGECONFIG_class-native ??= ""
 
 #Syntax : PACKAGECONFIG[f1] = "--with-f1,--without-f1,build-deps-f1,rt-deps-f1"
