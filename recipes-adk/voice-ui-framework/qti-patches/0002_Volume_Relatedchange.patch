@@ -1,7 +1,7 @@
 diff -Naur a/CapabilityAgents/SpeakerManager/src/SpeakerManager.cpp b/CapabilityAgents/SpeakerManager/src/SpeakerManager.cpp
 --- a/CapabilityAgents/SpeakerManager/src/SpeakerManager.cpp	2018-06-28 03:14:18.000000000 +0530
 +++ b/CapabilityAgents/SpeakerManager/src/SpeakerManager.cpp	2018-10-24 13:12:16.000000000 +0530
-@@ -484,10 +489,12 @@
+@@ -489,10 +489,12 @@
      SpeakerManagerObserverInterface::Source source,
      bool forceNoNotifications) {
      ACSDK_DEBUG9(LX("executeSetVolumeCalled").d("volume", static_cast<int>(volume)));
@@ -14,7 +14,7 @@ diff -Naur a/CapabilityAgents/SpeakerManager/src/SpeakerManager.cpp b/Capability
      // Go through list of Speakers with SpeakerInterface::Type equal to type, and call setVolume.
      auto beginIteratorAndEndIterator = m_speakerMap.equal_range(type);
      auto begin = beginIteratorAndEndIterator.first;
-@@ -498,7 +500,11 @@
+@@ -503,7 +505,11 @@
          // In the future retry logic could be useful to ensure speakers are consistent.
          if (!speaker->setVolume(volume)) {
              return false;
@@ -26,7 +26,7 @@ diff -Naur a/CapabilityAgents/SpeakerManager/src/SpeakerManager.cpp b/Capability
      }
  
      SpeakerInterface::SpeakerSettings settings;
-@@ -511,7 +516,7 @@
+@@ -516,7 +522,7 @@
  
      updateContextManager(type, settings);
  
@@ -35,7 +35,7 @@ diff -Naur a/CapabilityAgents/SpeakerManager/src/SpeakerManager.cpp b/Capability
          ACSDK_INFO(LX("executeSetVolume").m("Skipping sending notifications").d("reason", "forceNoNotifications"));
      } else {
          executeNotifySettingsChanged(settings, VOLUME_CHANGED, source, type);
-@@ -557,6 +563,7 @@
+@@ -562,6 +568,7 @@
          if (!speaker->adjustVolume(delta)) {
              return false;
          }
@@ -43,7 +43,7 @@ diff -Naur a/CapabilityAgents/SpeakerManager/src/SpeakerManager.cpp b/Capability
      }
  
      if (!validateSpeakerSettingsConsistency(type, &settings)) {
-@@ -606,6 +613,7 @@
+@@ -611,6 +618,7 @@
          if (!speaker->setMute(mute)) {
              return false;
          }
