@@ -1,0 +1,12 @@
+[Unit]
+Description=IoTSys application
+Requires=dbus-launch.service
+After=dbus-launch.service
+
+[Service]
+Restart=on-failure
+EnvironmentFile=/tmp/dbus-session
+ExecStart=/usr/bin/iotsys
+
+[Install]
+WantedBy=multi-user.target

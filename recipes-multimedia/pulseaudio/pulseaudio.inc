@@ -159,6 +159,15 @@ do_install_append() {
 	if [ ${BASEMACHINE} == "qcs40x" ] ; then
 		install -m 0644 ${WORKDIR}/system-${BASEMACHINE}.pa ${D}${sysconfdir}/pulse/system.pa
 	fi
+
+	for i in $(find ${S}/src/pulsecore/ -type d -printf "pulsecore/%P\n"); do
+		[ -n "$(ls ${S}/src/${i}/*.h 2>/dev/null)" ] || continue
+		install -d ${D}${includedir}/${i}
+		install -m 0644 ${S}/src/${i}/*.h ${D}${includedir}/${i}/
+	done
+	# not really the expected path for config.h but we can't just
+	# put it ${includedir}, it's too generic a name.
+	install -m 0644 ${WORKDIR}/build/config.h ${D}${includedir}/pulsecore
 }
 
 USERADD_PACKAGES = "pulseaudio-server"
@@ -171,7 +180,7 @@ USERADD_PARAM_pulseaudio-server = "--system --home /var/run/pulse \
 # RDEPENDS we define for it in this recipe, and thereby ensure that when
 # adding the console-kit module to an image, we also get the necessary
 # consolekit package produced.
-PACKAGES =+ "libpulsecore libpulsecommon libpulse libpulse-simple libpulse-mainloop-glib \
+PACKAGES =+ "libpulsecore libpulsecore-dev libpulsecommon libpulse libpulse-simple libpulse-mainloop-glib \
              pulseaudio-server pulseaudio-misc ${@bb.utils.contains('PACKAGECONFIG', 'dbus', 'pulseaudio-module-console-kit', '', d)}"
 
 #upgrade path:
@@ -180,6 +189,7 @@ RREPLACES_pulseaudio-server = "libpulse-bin libpulse-conf"
 PACKAGES_DYNAMIC += "^pulseaudio-lib-.* ^pulseaudio-module-.*"
 
 FILES_libpulsecore = "${libdir}/pulseaudio/libpulsecore*.so"
+FILES_libpulsecore-dev = "${includedir}/pulsecore/*"
 FILES_libpulsecommon = "${libdir}/pulseaudio/libpulsecommon*.so"
 
 # client.conf configures the behaviour of libpulse, so it belongs in the same
@@ -273,6 +283,9 @@ RDEPENDS_pulseaudio-server += "\
         ', '', d)}"
 
 EXTRA_OECONF += "--disable-gsettings"
+
+# Explicitly add Bluetooth support coming in from bt-daemon
+PACKAGECONFIG_append += "bluez5"
 
 # Explicitly create this directory for the volatile bind mount to work
 FILES_${PN}-server += "/var/lib/pulse"

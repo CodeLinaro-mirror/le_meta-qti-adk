@@ -1,15 +1,41 @@
 diff -Naur a/CapabilityAgents/SpeakerManager/src/SpeakerManager.cpp b/CapabilityAgents/SpeakerManager/src/SpeakerManager.cpp
 --- a/CapabilityAgents/SpeakerManager/src/SpeakerManager.cpp	2018-06-28 03:14:18.000000000 +0530
-+++ b/CapabilityAgents/SpeakerManager/src/SpeakerManager.cpp	2018-09-26 10:39:32.176544900 +0530
-@@ -504,6 +504,7 @@
++++ b/CapabilityAgents/SpeakerManager/src/SpeakerManager.cpp	2018-10-24 13:12:16.000000000 +0530
+@@ -489,10 +489,12 @@
+     SpeakerManagerObserverInterface::Source source,
+     bool forceNoNotifications) {
+     ACSDK_DEBUG9(LX("executeSetVolumeCalled").d("volume", static_cast<int>(volume)));
++    bool onlynotify = true;
+     if (m_speakerMap.count(type) == 0) {
+         ACSDK_ERROR(LX("executeSetVolumeFailed").d("reason", "noSpeakersWithType").d("type", type));
+         return false;
+     }
++    if (!forceNoNotifications) {
+     // Go through list of Speakers with SpeakerInterface::Type equal to type, and call setVolume.
+     auto beginIteratorAndEndIterator = m_speakerMap.equal_range(type);
+     auto begin = beginIteratorAndEndIterator.first;
+@@ -503,7 +505,11 @@
+         // In the future retry logic could be useful to ensure speakers are consistent.
          if (!speaker->setVolume(volume)) {
              return false;
++            }
++            break;
          }
-+        break;
++    } else {
++        onlynotify = false;
      }
  
      SpeakerInterface::SpeakerSettings settings;
-@@ -562,6 +563,7 @@
+@@ -516,7 +522,7 @@
+ 
+     updateContextManager(type, settings);
+ 
+-    if (forceNoNotifications) {
++    if (forceNoNotifications && onlynotify) {
+         ACSDK_INFO(LX("executeSetVolume").m("Skipping sending notifications").d("reason", "forceNoNotifications"));
+     } else {
+         executeNotifySettingsChanged(settings, VOLUME_CHANGED, source, type);
+@@ -562,6 +568,7 @@
          if (!speaker->adjustVolume(delta)) {
              return false;
          }
@@ -17,7 +43,7 @@ diff -Naur a/CapabilityAgents/SpeakerManager/src/SpeakerManager.cpp b/Capability
      }
  
      if (!validateSpeakerSettingsConsistency(type, &settings)) {
-@@ -611,6 +613,7 @@
+@@ -611,6 +618,7 @@
          if (!speaker->setMute(mute)) {
              return false;
          }
