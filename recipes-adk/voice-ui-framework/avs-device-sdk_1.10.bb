@@ -8,12 +8,11 @@ LIC_FILES_CHKSUM = "file://LICENSE.txt;md5=d92e60ee98664c54f68aa515a6169708\
                     file://ThirdParty/googletest-release-1.8.0/googletest/LICENSE;md5=cbbd27594afd089daa160d3a16dd515a"
 
 SRC_URI = "https://github.com/alexa/avs-device-sdk/archive/v${PV}.tar.gz \
-           file://0001-Add-EXPECTING_SPEECH-state.patch \
 		   file://0001-Adding-QTI-MakefileInstallLibs-change.patch \
 		   file://0002_Volume_Relatedchange.patch"
 
-SRC_URI[md5sum] = "1d97ee31c6554fbf1d97bfa4f006b026"
-SRC_URI[sha256sum] = "580d550dce0d07c63eb6b6ff747e5207946052e33b93739a461a0fef1f65633f"
+SRC_URI[md5sum] = "2d5c521e0fb5f0c68e80d666dca44347"
+SRC_URI[sha256sum] = "b7af4eaea143ce8aaabbfe626b14380eb8e9c7f2f3dd108faa44be973168418e"
 
 inherit cmake
 
@@ -30,6 +29,7 @@ DEPENDS += "gstreamer1.0 gstreamer1.0-plugins-base gstreamer1.0-plugins-good"
 # Specify any options you want to pass to cmake using EXTRA_OECMAKE:
 EXTRA_OECMAKE = "-DGSTREAMER_MEDIA_PLAYER=ON \
                  -DACSDK_DEBUG_LOG_ENABLED=ON \
+				 -DA4B=ON \
                  -DACSDK_EXCLUDE_TEST_FROM_ALL=ON \
                  -DCMAKE_BUILD_TYPE=Debug \
                  -DSYSROOT_DIR=${PKG_CONFIG_SYSROOT_DIR}"

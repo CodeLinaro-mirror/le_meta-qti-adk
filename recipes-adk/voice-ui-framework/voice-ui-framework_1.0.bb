@@ -25,7 +25,7 @@ inherit cmake systemd
 PACKAGECONFIG ??= "avs"
 
 #Syntax : PACKAGECONFIG[f1] = "--with-f1,--without-f1,build-deps-f1,rt-deps-f1"
-PACKAGECONFIG[avs] = ",,avs-device-sdk,avs-device-sdk ( >= 1.8)"
+PACKAGECONFIG[avs] = ",,avs-device-sdk,avs-device-sdk ( >= 1.10)"
 PACKAGECONFIG[modular-client] = ",,qti-local-asr,qti-local-asr-staticdev"
 PACKAGECONFIG[cortana] = ",,,"
 PACKAGECONFIG[googleassistant] = ",,,"
