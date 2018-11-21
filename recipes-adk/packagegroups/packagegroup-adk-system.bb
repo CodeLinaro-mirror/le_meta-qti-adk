@@ -28,4 +28,9 @@ RDEPENDS_packagegroup-adk-pulseaudio = " \
     pulseaudio-module-bluez5-discover \
     pulseaudio-module-bluez5-device \
     pulseaudio-module-loopback \
+    pulseaudio-module-null-source \
+    pulseaudio-module-combine-sink \
+    pulseaudio-module-role-exclusive \
+    pulseaudio-module-role-ignore \
+    pulseaudio-module-role-ducking \
     "
