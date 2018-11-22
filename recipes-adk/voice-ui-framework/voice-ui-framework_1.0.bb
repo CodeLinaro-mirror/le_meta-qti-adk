@@ -46,7 +46,7 @@ RDEPENDS_${PN} += "${@bb.utils.contains('MACHINE', 'apq8009', 'jsoncpp', '', d)}
                    ${@bb.utils.contains('BASEMACHINE', 'qcs40x', 'jsoncpp', '', d)} \
                    ${@bb.utils.contains('PACKAGECONFIG', 'avs modular-client', 'gtest', '', d)} \
                   "
-RDEPENDS_${PN}-tests = "${PN}"
+#RDEPENDS_${PN}-tests = "${PN}"
 
 SRC_DIR = "${WORKSPACE}/vendor/qcom/proprietary/${WORKSPACE_VUIFWORKDIR}/"
 S = "${WORKDIR}/${WORKSPACE_VUIFWORKDIR}/"
@@ -55,7 +55,7 @@ S = "${WORKDIR}/${WORKSPACE_VUIFWORKDIR}/"
 # Specify any options you want to pass to cmake using EXTRA_OECMAKE:
 # TODO: Separate UnitTests as per definition of BUILD_MODULAR_CLIENT and BUILD_AVS
 EXTRA_OECMAKE = " \
-                  ${@bb.utils.contains('PACKAGECONFIG', 'avs modular-client', '-DBUILD_TARGET_UNIT_TESTS=1', '', d)} \
+                  ${@bb.utils.contains('PACKAGECONFIG', 'avs modular-client', '', '', d)} \
                   ${@bb.utils.contains('PACKAGECONFIG', 'avs', '-DBUILD_AVS=1', '', d)} \
                   ${@bb.utils.contains('PACKAGECONFIG', 'modular-client', '-DBUILD_MODULAR_CLIENT=1', '', d)} \
                   -DSYSROOT_DIR="${STAGING_DIR_TARGET}" \
@@ -95,9 +95,9 @@ do_install_append() {
     fi
 }
 
-FILES_${PN}-tests = "\
-    ${bindir}/*Test* \
-    "
+#FILES_${PN}-tests = "\
+#    ${bindir}/*Test* \
+#    "
 
 FILES_${PN} += " \
     ${systemd_system_unitdir} \
@@ -107,4 +107,4 @@ FILES_${PN} += " \
 
 SYSTEMD_SERVICE_${PN} = "voiceUI.service"
 
-PACKAGES =+ "${PN}-tests"
+#PACKAGES =+ "${PN}-tests"
