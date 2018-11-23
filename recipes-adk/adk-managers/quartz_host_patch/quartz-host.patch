@@ -1,0 +1,106 @@
+diff --git a/quartz-host/CMakeLists.txt b/quartz-host/CMakeLists.txt
+new file mode 100644
+index 0000000..02f7691
+--- /dev/null
++++ b/quartz-host/CMakeLists.txt
+@@ -0,0 +1,85 @@
++cmake_minimum_required(VERSION 2.8)
++project(adk-qapi)
++
++# Compilation options
++set(CMAKE_CXX_STANDARD 14)
++set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -g -Wl,--no-as-needed -lpthread -lrt -pthread")
++include(GNUInstallDirs)
++
++find_package(PkgConfig REQUIRED)
++find_package(Threads REQUIRED)
++
++set(SERIALIZER_DIR ${PROJECT_SOURCE_DIR}/quartz/serializer)
++set(LINUX_PATH quartz-host/exthost/Linux)
++add_definitions(-DENABLE_P2P_MODE -DCONFIG_DAEMON_MODE)
++
++FILE(GLOB Framework_host_sources ${SERIALIZER_DIR}/framework/host/*.c)
++FILE(GLOB Framework_common_sources ${SERIALIZER_DIR}/framework/common/*.c)
++FILE(GLOB Framework_host_qapi_sources ${SERIALIZER_DIR}/framework/host/qapi/*.c)
++FILE(GLOB Framework_OSAL_Linux_sources ${SERIALIZER_DIR}/framework/OSAL/Linux/*.c)
++FILE(GLOB genedit_files_common_sources ${SERIALIZER_DIR}/genedit_files/common/qapi*.c)
++FILE(GLOB genedit_files_host_sources ${SERIALIZER_DIR}/genedit_files/host/qapi*.c)
++FILE(GLOB manual_common_sources ${SERIALIZER_DIR}/manual/common/qapi*.c)
++FILE(GLOB manual_host_sources ${SERIALIZER_DIR}/manual/host/qapi*.c)
++
++add_library(
++   ${PROJECT_NAME} SHARED
++  ${Framework_host_sources}
++  ${Framework_common_sources}
++  ${Framework_host_qapi_sources}
++  ${Framework_OSAL_Linux_sources}
++  ${genedit_files_common_sources}
++  ${genedit_files_host_sources}
++  ${manual_common_sources}
++  ${manual_host_sources}
++  )
++
++target_include_directories(
++  ${PROJECT_NAME} PUBLIC
++  include/
++  ${LINUX_PATH}/daemon/include
++  ${SERIALIZER_DIR}/genedit_files/common/include
++  ${SERIALIZER_DIR}/genedit_files/host/include
++  ${SERIALIZER_DIR}/genedit_files/fileID
++  ${SERIALIZER_DIR}/manual/common/include
++  ${SERIALIZER_DIR}/manual/host/include
++  ${SERIALIZER_DIR}/manual/host/common
++  include/qapi
++  ${SERIALIZER_DIR}/framework/common
++  ${SERIALIZER_DIR}/framework/config
++  ${SERIALIZER_DIR}/framework/host
++  ${SERIALIZER_DIR}/framework/OSAL/include
++)
++
++install(
++  TARGETS adk-qapi
++  LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
++  PUBLIC_HEADER DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
++)
++
++install(
++  DIRECTORY include/
++  DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/
++  FILES_MATCHING PATTERN "*.h"
++)
++install(
++  DIRECTORY quartz/
++  DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/quartz/
++  FILES_MATCHING PATTERN "*.h"
++)
++
++configure_file(
++  adk-qapi.pc.in
++  adk-qapi.pc
++  @ONLY
++)
++
++install(
++  FILES ${CMAKE_CURRENT_BINARY_DIR}/adk-qapi.pc
++  DESTINATION ${CMAKE_INSTALL_LIBDIR}/pkgconfig
++)
++
++
++#add_subdirectory(
++#  test
++#)
+diff --git a/quartz-host/adk-qapi.pc.in b/quartz-host/adk-qapi.pc.in
+new file mode 100644
+index 0000000..d0c4f36
+--- /dev/null
++++ b/quartz-host/adk-qapi.pc.in
+@@ -0,0 +1,9 @@
++Name: adk-qapi
++Description: QAPI Shared Library
++Version: 0.1
++
++prefix=@CMAKE_INSTALL_PREFIX@
++includedir=@CMAKE_INSTALL_FULL_INCLUDEDIR@
++libdir=@CMAKE_INSTALL_FULL_LIBDIR@
++Libs: -L${libdir} -ladk-qapi
++Cflags: -I${includedir}

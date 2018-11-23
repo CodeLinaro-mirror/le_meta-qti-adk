@@ -7,7 +7,7 @@ DEPENDS = "adk-utils adk-config adk-ipc data dsutils qmi qmi-framework libnl pul
 # version of "data" (missing header, missing libraries), likely caused by a bug
 # in the way tasks dependencies are computed by bitbake when using a prebuilt
 # package, like its dependencies are not correctly inherited/computed.
-DEPENDS += "common configdb xmllib diag time-genoff adk-messages adk-message-service"
+DEPENDS += "common configdb xmllib diag time-genoff adk-messages adk-message-service quartz-host"
 
 FILESEXTRAPATHS_prepend := "${THISDIR}/files:"
 FILESPATH_prepend = "${WORKSPACE}/vendor/qcom/opensource/:"
@@ -22,12 +22,14 @@ SRC_URI = "file://adk-managers/ \
 
 S = "${WORKDIR}/adk-managers"
 
-RDEPENDS_${PN} = "data dsutils qmi qmi-framework libnl lighttpd lighttpd-module-rewrite pulseaudio adk-mediaplayer-lib adk-messages adk-message-service"
+RDEPENDS_${PN} = "data dsutils qmi qmi-framework libnl lighttpd lighttpd-module-rewrite pulseaudio adk-mediaplayer-lib adk-messages adk-message-service "
 
 # BT-daemon is added to RDEPENDS if BT control feature is enabled in Connectivity Manager
 CONNECTIVITY_MANAGER_BT_CONTROL_ENABLED ??= "ON"
 RDEPENDS_${PN} += "${@ 'btdaemon' if d.getVar('CONNECTIVITY_MANAGER_BT_CONTROL_ENABLED') == "ON" else ''}"
 
+CONNECTIVITY_MANAGER_ENABLE_ZIGBEE_CONTROL ??= "ON"
+RDEPENDS_${PN} += "${@ 'quartz-host quartz-host-lib' if d.getVar('CONNECTIVITY_MANAGER_ENABLE_ZIGBEE_CONTROL') == "ON" else ''}"
 
 EXTRA_OECMAKE = " \
                  -DCONFIG_RULES_DB="/data/adk.rules.db" \
@@ -37,10 +39,12 @@ EXTRA_OECMAKE = " \
                  -DCONFIG_CONNECTIVITY_WIFI_DB="/data/adk.connectivity.wifi.db" \
                  -DCONFIG_CONNECTIVITY_BT_DB="/data/adk.connectivity.bt.db" \
                  -DCONFIG_CONNECTIVITY_STATES_DB="/data/adk.connectivity.states.db" \
+                 -DCONFIG_CONNECTIVITY_ZIGBEE_DB="/data/adk.connectivity.zigbee.db" \
                  -DCONFIG_DEVICE_DB="/data/adk.device.db" \
                  -DCONFIG_LED_DB="/data/adk.led.db" \
                  -DWITH_CONNECTIVITY_MANAGER=ON \
                  -DWITH_CONNECTIVITY_MANAGER_BT_CONTROL=${CONNECTIVITY_MANAGER_BT_CONTROL_ENABLED} \
+                 -DWITH_CONNECTIVITY_MANAGER_ZIGBEE_CONTROL=${CONNECTIVITY_MANAGER_ENABLE_ZIGBEE_CONTROL} \
                  -DWITH_TESTS=OFF \
                 "
 TARGET_CPPFLAGS += " \

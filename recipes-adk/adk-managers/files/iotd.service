@@ -1,0 +1,12 @@
+[Unit]
+Description=IOT Daemon
+ConditionPathExists=/etc/iotd_config.ini
+ConditionPathExists=/dev/spidev1.0
+
+[Service]
+Type=simple
+Restart=no
+ExecStart=/usr/bin/iotd /etc/iotd_config.ini
+
+[Install]
+WantedBy=multi-user.target
