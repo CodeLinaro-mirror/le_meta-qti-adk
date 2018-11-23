@@ -4,6 +4,7 @@ Requires=dbus-launch.service
 After=dbus-launch.service
 After=btdaemon.service
 After=QCMAP_ConnectionManagerd.service
+After=iotd.service
 
 
 [Service]
