@@ -22,7 +22,7 @@ inherit cmake systemd
 #To add support for other SDKs change your local.conf or add to distro configuration
 #e.g. to add cortana add PACKAGECONFIG_append_pn-voice-ui-framework = " cortana"
 
-PACKAGECONFIG ??= "avs modular-client"
+PACKAGECONFIG ??= "avs"
 
 #Syntax : PACKAGECONFIG[f1] = "--with-f1,--without-f1,build-deps-f1,rt-deps-f1"
 PACKAGECONFIG[avs] = ",,avs-device-sdk,avs-device-sdk ( >= 1.8)"
