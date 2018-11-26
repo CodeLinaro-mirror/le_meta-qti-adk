@@ -62,4 +62,5 @@ load-module module-suspend-on-idle
 ### Enable positioned event sounds
 load-module module-position-event-sounds
 
-
+### Load module role exclusise for media.role=music
+load-module module-role-exclusive exclusive_roles=music global=true
