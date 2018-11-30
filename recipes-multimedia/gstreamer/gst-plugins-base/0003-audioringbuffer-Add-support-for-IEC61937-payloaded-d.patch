@@ -1,4 +1,4 @@
-From e02ede828345f7a5c3f4771f6c428c296bd93e15 Mon Sep 17 00:00:00 2001
+From bb923e3c14848d936e8273c9bf1b0bdb7d7766e7 Mon Sep 17 00:00:00 2001
 From: Arun Raghavan <arunsr@codeaurora.org>
 Date: Tue, 29 May 2018 09:05:03 +0530
 Subject: [PATCH 3/3] audioringbuffer: Add support for IEC61937-payloaded data
@@ -6,27 +6,40 @@ Subject: [PATCH 3/3] audioringbuffer: Add support for IEC61937-payloaded data
 Represents unknown content in a IEC61937 payload. Underlying data rate
 might need to be signalled via the ringbuffer caps.
 ---
- gst-libs/gst/audio/gstaudioringbuffer.c | 6 ++++++
- gst-libs/gst/audio/gstaudioringbuffer.h | 4 +++-
- 2 files changed, 9 insertions(+), 1 deletion(-)
+ gst-libs/gst/audio/gstaudioringbuffer.c | 19 ++++++++++++++++++-
+ gst-libs/gst/audio/gstaudioringbuffer.h |  4 +++-
+ 2 files changed, 21 insertions(+), 2 deletions(-)
 
 diff --git a/gst-libs/gst/audio/gstaudioringbuffer.c b/gst-libs/gst/audio/gstaudioringbuffer.c
-index d3c13152f..a3d47c706 100644
+index d3c13152f..df3e02ef0 100644
 --- a/gst-libs/gst/audio/gstaudioringbuffer.c
 +++ b/gst-libs/gst/audio/gstaudioringbuffer.c
-@@ -333,6 +333,12 @@ gst_audio_ring_buffer_parse_caps (GstAudioRingBufferSpec * spec, GstCaps * caps)
+@@ -333,7 +333,24 @@ gst_audio_ring_buffer_parse_caps (GstAudioRingBufferSpec * spec, GstCaps * caps)
  
      gst_structure_get_int (structure, "channels", &info.channels);
      spec->type = GST_AUDIO_RING_BUFFER_FORMAT_TYPE_WMA;
+-    info.bpf = 1;
 +  } else if (g_str_equal (mimetype, "audio/x-iec61937")) {
-+    spec->type = GST_AUDIO_RING_BUFFER_FORMAT_TYPE_IEC61937;
++    const gchar *payload_type;
++
 +    if (!(gst_structure_get_int (structure, "rate", &info.rate)))
 +      goto parse_error;
 +
-+    /* Treat this like a compressed format */
-     info.bpf = 1;
++    payload_type = gst_structure_get_string (structure, "payload-type");
++
++    if (!payload_type)
++      info.bpf = 4;             /* stereo s16 equivalent */
++    else if (g_strcmp0 (payload_type, "4x"))
++      info.bpf = 16;            /* 4 * stereo s16 equivalent */
++    else if (g_strcmp0 (payload_type, "hbr"))
++      info.bpf = 16;            /* 8ch s16 equivalent, rate accounts for higher bitrate */
++    else
++      goto parse_error;
++
++    spec->type = GST_AUDIO_RING_BUFFER_FORMAT_TYPE_IEC61937;
    } else {
      goto parse_error;
+   }
 diff --git a/gst-libs/gst/audio/gstaudioringbuffer.h b/gst-libs/gst/audio/gstaudioringbuffer.h
 index 3194e0fb8..9d9991fe7 100644
 --- a/gst-libs/gst/audio/gstaudioringbuffer.h
@@ -50,5 +63,5 @@ index 3194e0fb8..9d9991fe7 100644
  
  /**
 -- 
-2.18.0
+2.19.1
 
