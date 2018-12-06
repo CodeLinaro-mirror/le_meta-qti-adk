@@ -33,4 +33,5 @@ RDEPENDS_packagegroup-adk-pulseaudio = " \
     pulseaudio-module-role-exclusive \
     pulseaudio-module-role-ignore \
     pulseaudio-module-role-ducking \
+    pulseaudio-module-policy-voiceui \
     "
