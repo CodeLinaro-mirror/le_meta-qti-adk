@@ -18,6 +18,8 @@ SRC_URI = "file://adk-managers/ \
            file://led-manager.service \
            file://rules-manager.service \
            file://audio-manager.service \
+           file://hdmi-player.service \
+           file://spdif-player.service \
            "
 
 S = "${WORKDIR}/adk-managers"
@@ -67,6 +69,8 @@ do_install_append() {
     install -m 0644 ${WORKDIR}/led-manager.service ${D}${systemd_system_unitdir}
     install -m 0644 ${WORKDIR}/rules-manager.service ${D}${systemd_system_unitdir}
     install -m 0644 ${WORKDIR}/audio-manager.service ${D}${systemd_system_unitdir}
+    install -m 0644 ${WORKDIR}/hdmi-player.service ${D}${systemd_system_unitdir}
+    install -m 0644 ${WORKDIR}/spdif-player.service ${D}${systemd_system_unitdir}
 }
 
 SYSTEMD_SERVICE_${PN} = " \
@@ -75,6 +79,8 @@ SYSTEMD_SERVICE_${PN} = " \
                          led-manager.service \
                          rules-manager.service \
                          audio-manager.service \
+                         hdmi-player.service \
+                         spdif-player.service \
                         "
 
 # display-manager is optional on some targets.

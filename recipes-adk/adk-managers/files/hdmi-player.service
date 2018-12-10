@@ -1,0 +1,12 @@
+[Unit]
+Description=Hdmi player service
+Requires=dbus-launch.service
+After=dbus-launch.service pulseaudio.service
+
+[Service]
+Type=simple
+EnvironmentFile=/tmp/dbus-session
+ExecStart=/usr/bin/gst-launch-1.0 pulsesrc device=regular-hdmi-in ! pulsesink
+
+[Install]
+WantedBy=multi-user.target
