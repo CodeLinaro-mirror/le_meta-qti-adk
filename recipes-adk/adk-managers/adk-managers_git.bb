@@ -20,6 +20,8 @@ SRC_URI = "file://adk-managers/ \
            file://audio-manager.service \
            file://hdmi-player.service \
            file://spdif-player.service \
+           file://audio-manager.conf \
+           file://hdmi-port-enable.service \
            "
 
 S = "${WORKDIR}/adk-managers"
@@ -71,6 +73,10 @@ do_install_append() {
     install -m 0644 ${WORKDIR}/audio-manager.service ${D}${systemd_system_unitdir}
     install -m 0644 ${WORKDIR}/hdmi-player.service ${D}${systemd_system_unitdir}
     install -m 0644 ${WORKDIR}/spdif-player.service ${D}${systemd_system_unitdir}
+    install -m 0644 ${WORKDIR}/hdmi-port-enable.service ${D}${systemd_system_unitdir}
+
+    install -d ${D}/${sysconfdir}/dbus-1/system.d/
+    install -m 0644 ${WORKDIR}/audio-manager.conf ${D}${sysconfdir}/dbus-1/system.d/
 }
 
 SYSTEMD_SERVICE_${PN} = " \
@@ -81,6 +87,7 @@ SYSTEMD_SERVICE_${PN} = " \
                          audio-manager.service \
                          hdmi-player.service \
                          spdif-player.service \
+                         hdmi-port-enable.service \
                         "
 
 # display-manager is optional on some targets.
