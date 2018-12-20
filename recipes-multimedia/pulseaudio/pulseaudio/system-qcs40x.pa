@@ -65,6 +65,9 @@ load-module module-position-event-sounds
 ### Load module bluetooth discover
 load-module module-bluetooth-discover
 
+### Load module bluetooth policy
+load-module module-bluetooth-policy loopback_latency=1800
+
 ### Load module role exclusise for media.role=music
 load-module module-role-exclusive exclusive_roles=music global=true
 
