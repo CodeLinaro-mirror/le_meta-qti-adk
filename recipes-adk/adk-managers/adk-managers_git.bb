@@ -17,14 +17,10 @@ SRC_URI = "file://adk-managers/ \
            file://button-manager.service \
            file://led-manager.service \
            file://rules-manager.service \
-           file://display-bridge.service \
-           file://display-web-server.service \
-           file://qsap/data/display-manager/ \
            file://audio-manager.service \
            "
 
 S = "${WORKDIR}/adk-managers"
-DISPLAY_SERVER_ROOT="/www/display/"
 
 RDEPENDS_${PN} = "data dsutils qmi qmi-framework libnl lighttpd lighttpd-module-rewrite pulseaudio adk-mediaplayer-lib adk-messages adk-message-service"
 
@@ -35,6 +31,7 @@ RDEPENDS_${PN} += "${@ 'btdaemon' if d.getVar('CONNECTIVITY_MANAGER_BT_CONTROL_E
 
 EXTRA_OECMAKE = " \
                  -DCONFIG_RULES_DB="/data/adk.rules.db" \
+                 -DCONFIG_AUDIO_DB="/data/adk.audiomanager.db" \
                  -DCONFIG_CORE_DB="/data/adk.core.db" \
                  -DCONFIG_BUTTON_DB="/data/adk.button.db" \
                  -DCONFIG_CONNECTIVITY_WIFI_DB="/data/adk.connectivity.wifi.db" \
@@ -65,31 +62,16 @@ do_install_append() {
     install -m 0644 ${WORKDIR}/button-manager.service ${D}${systemd_system_unitdir}
     install -m 0644 ${WORKDIR}/led-manager.service ${D}${systemd_system_unitdir}
     install -m 0644 ${WORKDIR}/rules-manager.service ${D}${systemd_system_unitdir}
-    install -m 0644 ${WORKDIR}/display-bridge.service ${D}${systemd_system_unitdir}
-    install -m 0644 ${WORKDIR}/display-web-server.service ${D}${systemd_system_unitdir}
     install -m 0644 ${WORKDIR}/audio-manager.service ${D}${systemd_system_unitdir}
-
-    install -d ${D}${sysconfdir}
-    install -m 0644 ${S}/display-manager/display.lighttpd.conf ${D}${sysconfdir}
-
-    install -d ${D}${systemd_system_unitdir}
-    install -d ${D}${DISPLAY_SERVER_ROOT}
-    install -d ${D}${DISPLAY_SERVER_ROOT}/display-manager/
-
-    cp -r ${WORKDIR}/qsap/data/display-manager/ ${D}${DISPLAY_SERVER_ROOT}/
-    ln -s /usr/bin/display-bridge.server  ${D}${DISPLAY_SERVER_ROOT}/display-manager/display-bridge.cgi
-
 }
-FILES_${PN} += " \
-    ${DISPLAY_SERVER_ROOT} \
-    "
 
 SYSTEMD_SERVICE_${PN} = " \
                          connectivity-manager.service \
                          button-manager.service \
                          led-manager.service \
                          rules-manager.service \
-                         display-bridge.service \
-                         display-web-server.service \
                          audio-manager.service \
                         "
+
+# display-manager is optional on some targets.
+include ${BASEMACHINE}/${MACHINE}-display-manager.inc

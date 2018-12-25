@@ -1,5 +1,6 @@
 [Unit]
 Description=QSAP Button Manager
+ConditionPathExists=/data/adk.button.db
 Requires=dbus-launch.service
 After=dbus-launch.service
 

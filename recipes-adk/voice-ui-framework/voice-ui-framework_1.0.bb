@@ -22,12 +22,11 @@ inherit cmake systemd
 #To add support for other SDKs change your local.conf or add to distro configuration
 #e.g. to add cortana add PACKAGECONFIG_append_pn-voice-ui-framework = " cortana"
 
-
-PACKAGECONFIG ??= "avs"
+PACKAGECONFIG ??= "avs modular-client"
 
 #Syntax : PACKAGECONFIG[f1] = "--with-f1,--without-f1,build-deps-f1,rt-deps-f1"
-PACKAGECONFIG[avs] = ",,avs-device-sdk,avs-device-sdk ( >= 1.8)"
-PACKAGECONFIG[modular-client] = ",,,"
+PACKAGECONFIG[avs] = ",,avs-device-sdk,avs-device-sdk ( >= 1.10)"
+PACKAGECONFIG[modular-client] = ",,qti-local-asr,qti-local-asr-staticdev"
 PACKAGECONFIG[cortana] = ",,,"
 PACKAGECONFIG[googleassistant] = ",,,"
 PACKAGECONFIG[baidu] = ",,,"
@@ -47,15 +46,16 @@ RDEPENDS_${PN} += "${@bb.utils.contains('MACHINE', 'apq8009', 'jsoncpp', '', d)}
                    ${@bb.utils.contains('BASEMACHINE', 'qcs40x', 'jsoncpp', '', d)} \
                    ${@bb.utils.contains('PACKAGECONFIG', 'avs modular-client', 'gtest', '', d)} \
                   "
-RDEPENDS_${PN}-tests = "${PN}"
+#RDEPENDS_${PN}-tests = "${PN}"
 
 SRC_DIR = "${WORKSPACE}/vendor/qcom/proprietary/${WORKSPACE_VUIFWORKDIR}/"
 S = "${WORKDIR}/${WORKSPACE_VUIFWORKDIR}/"
 
 
 # Specify any options you want to pass to cmake using EXTRA_OECMAKE:
+# TODO: Separate UnitTests as per definition of BUILD_MODULAR_CLIENT and BUILD_AVS
 EXTRA_OECMAKE = " \
-                  ${@bb.utils.contains('PACKAGECONFIG', 'avs modular-client', '-DBUILD_TARGET_UNIT_TESTS=1', '', d)} \
+                  ${@bb.utils.contains('PACKAGECONFIG', 'avs modular-client', '', '', d)} \
                   ${@bb.utils.contains('PACKAGECONFIG', 'avs', '-DBUILD_AVS=1', '', d)} \
                   ${@bb.utils.contains('PACKAGECONFIG', 'modular-client', '-DBUILD_MODULAR_CLIENT=1', '', d)} \
                   -DSYSROOT_DIR="${STAGING_DIR_TARGET}" \
@@ -79,17 +79,25 @@ do_install_append() {
     install -m 0644 ${WORKDIR}/voiceUI.service -D ${D}${systemd_system_unitdir}
 
     install -d ${D}${userfsdatadir}/voice-ui-framework
+    install -d ${D}${datadir}/sounds/vipertooth
 
+    #modular-client Setup Files
+    if ${@bb.utils.contains('PACKAGECONFIG', 'modular-client', 'true', 'false', d)}; then
+        install -m 0644 ${WORKDIR}/sdk_setup/modular/asr-nlu/qualcomm/HeySnapdragon.uim ${D}${userfsdatadir}/voice-ui-framework
+        install -m 0644 ${WORKDIR}/sdk_setup/modular/asr-nlu/qualcomm/model.fixed.1.0_1.2.0.asr ${D}${userfsdatadir}/voice-ui-framework
+        install -m 0644 ${WORKDIR}/sdk_setup/modular/asr-nlu/qualcomm/canned_mp3_files/*.mp3 ${D}${userfsdatadir}/voice-ui-framework
+    fi
     #AVS Setup Files
     if ${@bb.utils.contains('PACKAGECONFIG', 'avs', 'true', 'false', d)}; then
         install -m 0644 ${WORKDIR}/sdk_setup/full/avs/sm3_gmm_0703_cnn_jan08_Alexa.uim ${D}${userfsdatadir}/voice-ui-framework
         install -m 0644 ${WORKDIR}/med_system_alerts_* ${D}${userfsdatadir}/voice-ui-framework
+        install -m 0644 ${WORKDIR}/sdk_setup/full/avs/voice_prompts/Alexa_*.mp3 ${D}${datadir}/sounds/vipertooth
     fi
 }
 
-FILES_${PN}-tests = "\
-    ${bindir}/*Test* \
-    "
+#FILES_${PN}-tests = "\
+#    ${bindir}/*Test* \
+#    "
 
 FILES_${PN} += " \
     ${systemd_system_unitdir} \
@@ -99,4 +107,4 @@ FILES_${PN} += " \
 
 SYSTEMD_SERVICE_${PN} = "voiceUI.service"
 
-PACKAGES =+ "${PN}-tests"
+#PACKAGES =+ "${PN}-tests"

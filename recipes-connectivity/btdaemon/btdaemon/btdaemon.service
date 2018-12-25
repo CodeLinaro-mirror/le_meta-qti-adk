@@ -8,7 +8,6 @@ After=btproperty.service
 [Service]
 Restart=always
 RestartSec=5
-EnvironmentFile=/tmp/dbus-session
 ExecStart=/usr/bin/btdaemon
 
 [Install]
