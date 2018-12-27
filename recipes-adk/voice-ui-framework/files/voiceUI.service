@@ -1,12 +1,15 @@
 [Unit]
-Description=VoiceUI Framework Service
-Wants=
-After=
+Description=VoiceUI App Service
+Requires=audio-manager.service pulseaudio.service
+After=audio-manager.service pulseaudio.service
 
 [Service]
 Restart=on-failure
-ExecStart=/usr/bin/voiceUIService
+RestartSec=10
+EnvironmentFile=/tmp/dbus-session
+# Allow some delay to ensure Pulseaudio initialization is complete
+ExecStartPre=/bin/sleep 20
+ExecStart=/usr/bin/VoiceUISampleApp
 
 [Install]
 WantedBy=multi-user.target
-
