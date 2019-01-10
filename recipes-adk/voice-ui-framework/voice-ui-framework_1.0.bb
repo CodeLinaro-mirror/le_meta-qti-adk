@@ -21,8 +21,12 @@ inherit cmake systemd
 #By Default AVS is the SDK supported by voice UI Framework
 #To add support for other SDKs change your local.conf or add to distro configuration
 #e.g. to add cortana add PACKAGECONFIG_append_pn-voice-ui-framework = " cortana"
+# Build system picks the package based on the machine arch
+# By Default AVS is enabled on all platforms
 
-PACKAGECONFIG ??= "avs"
+PACKAGECONFIG ??= "avs \
+                  ${@bb.utils.contains('MACHINE_ARCH', 'qcs405_som1', 'avs modular-client', '', d)} \
+                  "
 
 #Syntax : PACKAGECONFIG[f1] = "--with-f1,--without-f1,build-deps-f1,rt-deps-f1"
 PACKAGECONFIG[avs] = ",,avs-device-sdk,avs-device-sdk ( >= 1.10)"
