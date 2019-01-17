@@ -55,10 +55,10 @@ index a2c8fe59d..492d673a9 100644
      return FALSE;
 diff --git a/ext/pulse/pulsedirectsink.c b/ext/pulse/pulsedirectsink.c
 new file mode 100644
-index 000000000..b5d63b78f
+index 000000000..bd9e51e22
 --- /dev/null
 +++ b/ext/pulse/pulsedirectsink.c
-@@ -0,0 +1,1349 @@
+@@ -0,0 +1,1373 @@
 +/*
 + * GStreamer
 + * Copyright (C) 2019 Linux Foundation. All rights reserved.
@@ -1032,14 +1032,37 @@ index 000000000..b5d63b78f
 +    spec->type = GST_AUDIO_RING_BUFFER_FORMAT_TYPE_RAW;
 +  } else if (g_str_equal (format, "audio/mpeg")) {
 +    gint mpegversion, rate, channels;
++    const gchar *stream_format = NULL;
 +
 +    if (!gst_structure_get_int (structure, "mpegversion", &mpegversion))
 +      goto parse_error;
 +
-+    /* We only advertise support for MP3 at the moment */
-+    g_assert (mpegversion == 1);
++    stream_format = gst_structure_get_string (structure, "stream-format");
++    if (mpegversion > 1 && !stream_format)
++      goto parse_error;
 +
-+    spec->type = GST_AUDIO_RING_BUFFER_FORMAT_TYPE_MPEG;
++    switch (mpegversion) {
++      case 1:
++        spec->type = GST_AUDIO_RING_BUFFER_FORMAT_TYPE_MPEG;
++        break;
++
++      case 2:
++        if (g_str_equal (stream_format, "raw"))
++          spec->type = GST_AUDIO_RING_BUFFER_FORMAT_TYPE_MPEG2_AAC_RAW;
++        else
++          spec->type = GST_AUDIO_RING_BUFFER_FORMAT_TYPE_MPEG2_AAC;
++        break;
++
++      case 4:
++        if (g_str_equal (stream_format, "raw"))
++          spec->type = GST_AUDIO_RING_BUFFER_FORMAT_TYPE_MPEG4_AAC_RAW;
++        else
++          spec->type = GST_AUDIO_RING_BUFFER_FORMAT_TYPE_MPEG4_AAC;
++        break;
++
++      default:
++        g_assert_not_reached ();
++    }
 +
 +    if (!gst_structure_get_int (structure, "rate", &rate))
 +      goto parse_error;
@@ -1123,7 +1146,8 @@ index 000000000..b5d63b78f
 +    name = "Playback Stream";
 +
 +  /* FIXME: can we do a caps -> format info without a spec? */
-+  gst_pulsedirectsink_parse_caps (&spec, psink->caps);
++  if (!gst_pulsedirectsink_parse_caps (&spec, psink->caps))
++    goto unlock_and_fail;
 +
 +  /* convert the gstreamer sample spec to the pulseaudio format */
 +  if (!gst_pulse_fill_format_info (&spec, &psink->format, &psink->rate, NULL,
@@ -1410,10 +1434,10 @@ index 000000000..b5d63b78f
 +}
 diff --git a/ext/pulse/pulsedirectsink.h b/ext/pulse/pulsedirectsink.h
 new file mode 100644
-index 000000000..5c80e8e33
+index 000000000..aa4b413c9
 --- /dev/null
 +++ b/ext/pulse/pulsedirectsink.h
-@@ -0,0 +1,85 @@
+@@ -0,0 +1,86 @@
 +/*
 + * GStreamer
 + * Copyright (C) 2019 Linux Foundation. All rights reserved.
@@ -1495,7 +1519,8 @@ index 000000000..5c80e8e33
 +
 +#define PULSE_DIRECT_SINK_TEMPLATE_CAPS \
 +  _PULSE_CAPS_PCM \
-+  _PULSE_CAPS_MP3
++  _PULSE_CAPS_MP3 \
++  _PULSE_CAPS_AAC \
 +
 +G_END_DECLS
 +#endif /* __GST_PULSEDIRECTSINK_H__ */
@@ -1522,6 +1547,19 @@ index 79f12c361..90b96e4d1 100644
      goto out;
  
    /* Make sure input is framed (one frame per buffer) and can be payloaded */
+diff --git a/ext/pulse/pulsesink.h b/ext/pulse/pulsesink.h
+index d14faf1a4..558851a11 100644
+--- a/ext/pulse/pulsesink.h
++++ b/ext/pulse/pulsesink.h
+@@ -101,7 +101,7 @@ GType gst_pulsesink_get_type (void);
+   _PULSE_CAPS_EAC3 \
+   _PULSE_CAPS_DTS \
+   _PULSE_CAPS_MP3 \
+-  _PULSE_CAPS_AAC
++  _PULSE_CAPS_AAC_ADTS
+ 
+ G_END_DECLS
+ 
 diff --git a/ext/pulse/pulsesrc.c b/ext/pulse/pulsesrc.c
 index 6df9aec87..079ff0e4f 100644
 --- a/ext/pulse/pulsesrc.c
@@ -1536,7 +1574,7 @@ index 6df9aec87..079ff0e4f 100644
  
    if (pa_format_info_is_pcm (pulsesrc->format)) {
 diff --git a/ext/pulse/pulseutil.c b/ext/pulse/pulseutil.c
-index 09a0e779c..53bbe01a9 100644
+index 09a0e779c..18dd51b8d 100644
 --- a/ext/pulse/pulseutil.c
 +++ b/ext/pulse/pulseutil.c
 @@ -241,7 +241,7 @@ gst_pulse_fill_sample_spec (GstAudioRingBufferSpec * spec, pa_sample_spec * ss)
@@ -1575,7 +1613,7 @@ index 09a0e779c..53bbe01a9 100644
      /* HACK. treat MPEG4 AAC as MPEG2 AAC for the moment */
      format->encoding = PA_ENCODING_MPEG2_AAC_IEC61937;
  #endif
-@@ -293,6 +295,10 @@ gst_pulse_fill_format_info (GstAudioRingBufferSpec * spec, pa_format_info ** f,
+@@ -293,6 +295,21 @@ gst_pulse_fill_format_info (GstAudioRingBufferSpec * spec, pa_format_info ** f,
        format->encoding = PA_ENCODING_UNKNOWN_HBR_IEC61937;
      else
        g_assert_not_reached ();
@@ -1583,14 +1621,38 @@ index 09a0e779c..53bbe01a9 100644
 +#if defined PA_ENCODING_MPEG
 +  } else if (spec->type == GST_AUDIO_RING_BUFFER_FORMAT_TYPE_MPEG) {
 +    format->encoding = PA_ENCODING_MPEG;
++#endif
++#if defined PA_ENCODING_AAC
++  } else if (spec->type == GST_AUDIO_RING_BUFFER_FORMAT_TYPE_MPEG2_AAC ||
++      spec->type == GST_AUDIO_RING_BUFFER_FORMAT_TYPE_MPEG4_AAC) {
++    format->encoding = PA_ENCODING_AAC;
++    /* FIXME: Handle LOAS/LATM */
++    pa_format_info_set_prop_string (format, "stream-format", "adts");
++  } else if (spec->type == GST_AUDIO_RING_BUFFER_FORMAT_TYPE_MPEG2_AAC_RAW ||
++      spec->type == GST_AUDIO_RING_BUFFER_FORMAT_TYPE_MPEG4_AAC_RAW) {
++    format->encoding = PA_ENCODING_AAC;
++    pa_format_info_set_prop_string (format, "stream-format", "raw");
  #endif
    } else {
      goto fail;
 diff --git a/ext/pulse/pulseutil.h b/ext/pulse/pulseutil.h
-index d6c240bd4..f5fcc1e09 100644
+index d6c240bd4..ac965f745 100644
 --- a/ext/pulse/pulseutil.h
 +++ b/ext/pulse/pulseutil.h
-@@ -104,7 +104,7 @@ GType gst_pulse_paflags_get_type ();
+@@ -63,8 +63,11 @@
+     "block-size = (int) { 512, 1024, 2048 }; "
+ #define _PULSE_CAPS_MP3 "audio/mpeg, mpegversion = (int) 1, " \
+     "mpegaudioversion = (int) [ 1, 2 ], parsed = (boolean) true;"
+-#define _PULSE_CAPS_AAC "audio/mpeg, mpegversion = (int) { 2, 4 }, " \
++#define _PULSE_CAPS_AAC_ADTS "audio/mpeg, mpegversion = (int) { 2, 4 }, " \
+     "framed = (boolean) true, stream-format = (string) adts;"
++/* FIXME: Handle LOAS/LATM */
++#define _PULSE_CAPS_AAC "audio/mpeg, mpegversion = (int) { 2, 4 }, " \
++    "framed = (boolean) true, stream-format = (string) { adts, raw };"
+ #define _PULSE_CAPS_UNKNOWN_IEC61937 "audio/x-iec61937"
+ 
+ #define _PULSE_CAPS_PCM \
+@@ -104,7 +107,7 @@ GType gst_pulse_paflags_get_type ();
  gboolean gst_pulse_fill_sample_spec (GstAudioRingBufferSpec * spec,
      pa_sample_spec * ss);
  gboolean gst_pulse_fill_format_info (GstAudioRingBufferSpec * spec,
