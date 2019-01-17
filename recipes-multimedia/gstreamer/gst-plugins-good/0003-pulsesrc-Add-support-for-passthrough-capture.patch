@@ -1,4 +1,4 @@
-From acf01b0e25acb2a20af868f1a2b1b6fb6764527e Mon Sep 17 00:00:00 2001
+From 9885b3cc6700fa10b9afa8c4a43e6e7137a2b93e Mon Sep 17 00:00:00 2001
 From: Arun Raghavan <arunsr@codeaurora.org>
 Date: Mon, 28 May 2018 21:52:48 +0530
 Subject: [PATCH 3/4] pulsesrc: Add support for passthrough capture
@@ -11,10 +11,10 @@ count of the stream which may not be available in non-PCM cases.
  2 files changed, 26 insertions(+), 12 deletions(-)
 
 diff --git a/ext/pulse/pulsesrc.c b/ext/pulse/pulsesrc.c
-index 8376fe3d2..1d8b83976 100644
+index 9a711e460..93dc34c6e 100644
 --- a/ext/pulse/pulsesrc.c
 +++ b/ext/pulse/pulsesrc.c
-@@ -627,6 +627,9 @@ gst_pulsesrc_set_stream_volume (GstPulseSrc * pulsesrc, gdouble volume)
+@@ -626,6 +626,9 @@ gst_pulsesrc_set_stream_volume (GstPulseSrc * pulsesrc, gdouble volume)
    if (!pulsesrc->source_output_idx)
      goto no_index;
  
@@ -24,7 +24,7 @@ index 8376fe3d2..1d8b83976 100644
    pa_threaded_mainloop_lock (pulsesrc->mainloop);
  
    GST_DEBUG_OBJECT (pulsesrc, "setting volume to %f", volume);
-@@ -662,6 +665,13 @@ no_index:
+@@ -661,6 +664,13 @@ no_index:
      GST_DEBUG_OBJECT (pulsesrc, "we don't have a stream index");
      return;
    }
@@ -38,7 +38,7 @@ index 8376fe3d2..1d8b83976 100644
  volume_failed:
    {
      GST_ELEMENT_ERROR (pulsesrc, RESOURCE, FAILED,
-@@ -1305,13 +1315,15 @@ gst_pulsesrc_create_stream (GstPulseSrc * pulsesrc, GstCaps ** caps,
+@@ -1304,13 +1314,15 @@ gst_pulsesrc_create_stream (GstPulseSrc * pulsesrc, GstCaps ** caps,
            &pulsesrc->channels))
      goto invalid_spec;
  
@@ -60,7 +60,7 @@ index 8376fe3d2..1d8b83976 100644
  
    pa_threaded_mainloop_lock (pulsesrc->mainloop);
  
-@@ -1327,9 +1339,11 @@ gst_pulsesrc_create_stream (GstPulseSrc * pulsesrc, GstCaps ** caps,
+@@ -1326,9 +1338,11 @@ gst_pulsesrc_create_stream (GstPulseSrc * pulsesrc, GstCaps ** caps,
      goto create_failed;
  
    if (caps) {
@@ -75,7 +75,7 @@ index 8376fe3d2..1d8b83976 100644
      gst_caps_unref (*caps);
      *caps = gst_pulse_format_info_to_caps (pulsesrc->format);
  
-@@ -1503,7 +1517,7 @@ gst_pulsesrc_prepare (GstAudioSrc * asrc, GstAudioRingBufferSpec * spec)
+@@ -1482,7 +1496,7 @@ gst_pulsesrc_prepare (GstAudioSrc * asrc, GstAudioRingBufferSpec * spec)
    if (!pulsesrc->stream)
      gst_pulsesrc_create_stream (pulsesrc, NULL, spec);
  
@@ -84,7 +84,7 @@ index 8376fe3d2..1d8b83976 100644
      GstAudioRingBufferSpec s = *spec;
      pa_channel_map m;
  
-@@ -1600,8 +1614,8 @@ gst_pulsesrc_prepare (GstAudioSrc * asrc, GstAudioRingBufferSpec * spec)
+@@ -1579,8 +1593,8 @@ gst_pulsesrc_prepare (GstAudioSrc * asrc, GstAudioRingBufferSpec * spec)
    }
  
    if (pulsesrc->volume_set) {
@@ -95,7 +95,7 @@ index 8376fe3d2..1d8b83976 100644
  
    /* get the actual buffering properties now */
 diff --git a/ext/pulse/pulseutil.c b/ext/pulse/pulseutil.c
-index 41079a1e2..45f7fa214 100644
+index 4b94854eb..c3bd3f110 100644
 --- a/ext/pulse/pulseutil.c
 +++ b/ext/pulse/pulseutil.c
 @@ -188,7 +188,7 @@ gst_pulse_fill_format_info (GstAudioRingBufferSpec * spec, pa_format_info ** f,
@@ -108,5 +108,5 @@ index 41079a1e2..45f7fa214 100644
  
    return TRUE;
 -- 
-2.18.0
+2.19.1
 

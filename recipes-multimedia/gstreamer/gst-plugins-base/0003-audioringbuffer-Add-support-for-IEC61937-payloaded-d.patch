@@ -1,4 +1,4 @@
-From bb923e3c14848d936e8273c9bf1b0bdb7d7766e7 Mon Sep 17 00:00:00 2001
+From 8246858d6ef8a98aed2034aaf015e1ee69d9b65e Mon Sep 17 00:00:00 2001
 From: Arun Raghavan <arunsr@codeaurora.org>
 Date: Tue, 29 May 2018 09:05:03 +0530
 Subject: [PATCH 3/3] audioringbuffer: Add support for IEC61937-payloaded data
@@ -11,7 +11,7 @@ might need to be signalled via the ringbuffer caps.
  2 files changed, 21 insertions(+), 2 deletions(-)
 
 diff --git a/gst-libs/gst/audio/gstaudioringbuffer.c b/gst-libs/gst/audio/gstaudioringbuffer.c
-index d3c13152f..df3e02ef0 100644
+index d3c13152f..40de855aa 100644
 --- a/gst-libs/gst/audio/gstaudioringbuffer.c
 +++ b/gst-libs/gst/audio/gstaudioringbuffer.c
 @@ -333,7 +333,24 @@ gst_audio_ring_buffer_parse_caps (GstAudioRingBufferSpec * spec, GstCaps * caps)
@@ -27,11 +27,11 @@ index d3c13152f..df3e02ef0 100644
 +
 +    payload_type = gst_structure_get_string (structure, "payload-type");
 +
-+    if (!payload_type)
++    if (!payload_type || g_strcmp0 (payload_type, "normal") == 0)
 +      info.bpf = 4;             /* stereo s16 equivalent */
-+    else if (g_strcmp0 (payload_type, "4x"))
++    else if (g_strcmp0 (payload_type, "4x") == 0)
 +      info.bpf = 16;            /* 4 * stereo s16 equivalent */
-+    else if (g_strcmp0 (payload_type, "hbr"))
++    else if (g_strcmp0 (payload_type, "hbr") == 0)
 +      info.bpf = 16;            /* 8ch s16 equivalent, rate accounts for higher bitrate */
 +    else
 +      goto parse_error;
