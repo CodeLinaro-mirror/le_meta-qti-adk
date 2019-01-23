@@ -22,6 +22,7 @@ SRC_URI = "file://adk-managers/ \
            file://spdif-player.service \
            file://audio-manager.conf \
            file://hdmi-port-enable.service \
+           file://system-manager.service \
            "
 
 S = "${WORKDIR}/adk-managers"
@@ -36,6 +37,7 @@ CONNECTIVITY_MANAGER_ENABLE_ZIGBEE_CONTROL ??= "ON"
 RDEPENDS_${PN} += "${@ 'quartz-host quartz-host-lib' if d.getVar('CONNECTIVITY_MANAGER_ENABLE_ZIGBEE_CONTROL') == "ON" else ''}"
 
 EXTRA_OECMAKE = " \
+                 -DCONFIG_RULES_DB="/data/adk.system.db" \
                  -DCONFIG_RULES_DB="/data/adk.rules.db" \
                  -DCONFIG_AUDIO_DB="/data/adk.audiomanager.db" \
                  -DCONFIG_CORE_DB="/data/adk.core.db" \
@@ -77,6 +79,7 @@ do_install_append() {
 
     install -d ${D}/${sysconfdir}/dbus-1/system.d/
     install -m 0644 ${WORKDIR}/audio-manager.conf ${D}${sysconfdir}/dbus-1/system.d/
+    install -m 0644 ${WORKDIR}/system-manager.service ${D}${systemd_system_unitdir}
 }
 
 SYSTEMD_SERVICE_${PN} = " \
@@ -88,6 +91,7 @@ SYSTEMD_SERVICE_${PN} = " \
                          hdmi-player.service \
                          spdif-player.service \
                          hdmi-port-enable.service \
+                         system-manager.service \
                         "
 
 # display-manager is optional on some targets.
