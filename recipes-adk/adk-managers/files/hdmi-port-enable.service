@@ -1,0 +1,14 @@
+[Unit]
+Description=Enables HDMI source port
+Requires=pulseaudio.service
+After=pulseaudio.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/bash -c '/bin/echo 1 > /sys/devices/platform/soc/78b7000.i2c/i2c-3/3-0064/power_on'
+ExecStart=/bin/bash -c '/bin/echo 1 > /sys/devices/platform/soc/78b7000.i2c/i2c-3/3-0064/audio_path'
+ExecStart=/bin/bash -c '/bin/echo 0 > /sys/devices/platform/soc/78b7000.i2c/i2c-3/3-0064/src_sel'
+
+[Install]
+WantedBy=multi-user.target
