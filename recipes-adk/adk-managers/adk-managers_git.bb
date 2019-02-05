@@ -34,20 +34,36 @@ CONNECTIVITY_MANAGER_BT_CONTROL_ENABLED ??= "ON"
 RDEPENDS_${PN} += "${@ 'btdaemon' if d.getVar('CONNECTIVITY_MANAGER_BT_CONTROL_ENABLED') == "ON" else ''}"
 
 CONNECTIVITY_MANAGER_ENABLE_ZIGBEE_CONTROL ??= "ON"
+BUTTON_MANAGER_CONFIG_BUTTON_DB ??= "/data/adk.button.db"
+RULES_MANAGER_CONFIG_RULES_DB   ??= "/data/adk.rules.db"
+AUDIO_MANAGER_CONFIG_AUDIO_DB ??= "/data/adk.audiomanager.db"
+LED_MANAGER_CONFIG_LED_DB ??= "/data/adk.led.db"
+CONNECTIVITY_MANAGER_CONFIG_DEVICE_DB ??= "/data/adk.device.db"
+CONNECTIVITY_MANAGER_CONFIG_CONNECTIVITY_STATES_DB ??= "/data/adk.connectivity.states.db"
+CONNECTIVITY_MANAGER_CONFIG_CONNECTIVITY_WIFI_DB ??= "/data/adk.connectivity.wifi.db"
+CONNECTIVITY_MANAGER_CONFIG_CONNECTIVITY_BT_DB ??= "/data/adk.connectivity.bt.db"
+CONNECTIVITY_MANAGER_CONFIG_CONNECTIVITY_ZIGBEE_DB ??= "/data/adk.connectivity.zigbee.db" 
+
+# This number is taken from sysexits for EX_CONFIG
+RESTART_PREVENT_EXIT_CODE ??= "78"
+# systemd restart delay
+RESTART_DELAY ??= "5"
+
 RDEPENDS_${PN} += "${@ 'quartz-host quartz-host-lib' if d.getVar('CONNECTIVITY_MANAGER_ENABLE_ZIGBEE_CONTROL') == "ON" else ''}"
 
 EXTRA_OECMAKE = " \
                  -DCONFIG_SYSTEM_DB="/data/adk.system.db" \
-                 -DCONFIG_RULES_DB="/data/adk.rules.db" \
                  -DCONFIG_AUDIO_DB="/data/adk.audiomanager.db" \
                  -DCONFIG_CORE_DB="/data/adk.core.db" \
-                 -DCONFIG_BUTTON_DB="/data/adk.button.db" \
-                 -DCONFIG_CONNECTIVITY_WIFI_DB="/data/adk.connectivity.wifi.db" \
-                 -DCONFIG_CONNECTIVITY_BT_DB="/data/adk.connectivity.bt.db" \
-                 -DCONFIG_CONNECTIVITY_STATES_DB="/data/adk.connectivity.states.db" \
-                 -DCONFIG_CONNECTIVITY_ZIGBEE_DB="/data/adk.connectivity.zigbee.db" \
-                 -DCONFIG_DEVICE_DB="/data/adk.device.db" \
-                 -DCONFIG_LED_DB="/data/adk.led.db" \
+                 -DCONFIG_RULES_DB="${RULES_MANAGER_CONFIG_RULES_DB}" \
+                 -DCONFIG_AUDIO_DB="${AUDIO_MANAGER_CONFIG_AUDIO_DB}" \
+                 -DCONFIG_BUTTON_DB="${BUTTON_MANAGER_CONFIG_BUTTON_DB}" \
+                 -DCONFIG_CONNECTIVITY_WIFI_DB="${CONNECTIVITY_MANAGER_CONFIG_CONNECTIVITY_WIFI_DB}" \
+                 -DCONFIG_CONNECTIVITY_BT_DB="${CONNECTIVITY_MANAGER_CONFIG_CONNECTIVITY_BT_DB}" \
+                 -DCONFIG_CONNECTIVITY_STATES_DB="${CONNECTIVITY_MANAGER_CONFIG_CONNECTIVITY_STATES_DB}" \
+                 -DCONFIG_CONNECTIVITY_ZIGBEE_DB="${CONNECTIVITY_MANAGER_CONFIG_CONNECTIVITY_ZIGBEE_DB}" \
+                 -DCONFIG_DEVICE_DB="${CONNECTIVITY_MANAGER_CONFIG_DEVICE_DB}" \
+                 -DCONFIG_LED_DB="${LED_MANAGER_CONFIG_LED_DB}" \
                  -DWITH_CONNECTIVITY_MANAGER=ON \
                  -DWITH_CONNECTIVITY_MANAGER_BT_CONTROL=${CONNECTIVITY_MANAGER_BT_CONTROL_ENABLED} \
                  -DWITH_CONNECTIVITY_MANAGER_ZIGBEE_CONTROL=${CONNECTIVITY_MANAGER_ENABLE_ZIGBEE_CONTROL} \
@@ -66,13 +82,42 @@ do_install_append() {
     install -d ${D}${base_sbindir}
     install -m 0755 ${S}/connectivity-manager/src/wifi-control/adk_wifi_config_update ${D}${base_sbindir}
     install -m 0755 ${S}/connectivity-manager/src/wifi-control/adk_wifi_wpa_supplicant_update ${D}${base_sbindir}
-
     install -d ${D}${systemd_system_unitdir}
+    # Install and process the connectivity-manager service file.
     install -m 0644 ${WORKDIR}/connectivity-manager.service ${D}${systemd_system_unitdir}
+    sed -i -e 's,@CONFIG_DEVICE_DB@,${CONNECTIVITY_MANAGER_CONFIG_DEVICE_DB},g'  \
+           -e 's,@CONFIG_CONNECTIVITY_STATES_DB@,${CONNECTIVITY_MANAGER_CONFIG_CONNECTIVITY_STATES_DB},g'  \
+           -e 's,@CONFIG_CONNECTIVITY_WIFI_DB@,${CONNECTIVITY_MANAGER_CONFIG_CONNECTIVITY_WIFI_DB},g'  ${D}${systemd_system_unitdir}/connectivity-manager.service
+    
+    if [ "${CONNECTIVITY_MANAGER_BT_CONTROL_ENABLED}" == "ON" ]; then
+        sed -i -e 's,@CONFIG_CONNECTIVITY_BT_DB@,${CONNECTIVITY_MANAGER_CONFIG_CONNECTIVITY_BT_DB},g'  ${D}${systemd_system_unitdir}/connectivity-manager.service
+    else
+        # if BT is not enabled remove all lines that require it from the service file
+        sed -i -e '/@CONFIG_CONNECTIVITY_BT_DB@/d' \
+               -e '/btdaemon.service/d'  ${D}${systemd_system_unitdir}/connectivity-manager.service
+    fi
+    if [ "${CONNECTIVITY_MANAGER_ENABLE_ZIGBEE_CONTROL}" == "ON" ]; then
+        sed -i -e 's,@CONFIG_CONNECTIVITY_ZIGBEE_DB@,${CONNECTIVITY_MANAGER_CONFIG_CONNECTIVITY_ZIGBEE_DB},g'  ${D}${systemd_system_unitdir}/connectivity-manager.service
+    else
+        sed -i '/@CONFIG_CONNECTIVITY_ZIGBEE_DB@/d'  ${D}${systemd_system_unitdir}/connectivity-manager.service
+    fi
+
+    # Install and process the button-manager service file.
     install -m 0644 ${WORKDIR}/button-manager.service ${D}${systemd_system_unitdir}
+    sed -i -e 's,@CONFIG_BUTTON_DB@,${BUTTON_MANAGER_CONFIG_BUTTON_DB},g'  ${D}${systemd_system_unitdir}/button-manager.service
+
+    # Install and process the led-manager service file.
     install -m 0644 ${WORKDIR}/led-manager.service ${D}${systemd_system_unitdir}
+    sed -i -e 's,@CONFIG_LED_DB@,${LED_MANAGER_CONFIG_LED_DB},g'  ${D}${systemd_system_unitdir}/led-manager.service
+
+    # Install and process the rules manager service file
     install -m 0644 ${WORKDIR}/rules-manager.service ${D}${systemd_system_unitdir}
+    sed -i -e 's,@CONFIG_RULES_DB@,${RULES_MANAGER_CONFIG_RULES_DB},g'  ${D}${systemd_system_unitdir}/rules-manager.service
+
+    # Install the audio manager service file
     install -m 0644 ${WORKDIR}/audio-manager.service ${D}${systemd_system_unitdir}
+    sed -i -e 's,@CONFIG_AUDIO_DB@,${AUDIO_MANAGER_CONFIG_AUDIO_DB},g'  ${D}${systemd_system_unitdir}/audio-manager.service
+
     install -m 0644 ${WORKDIR}/hdmi-player.service ${D}${systemd_system_unitdir}
     install -m 0644 ${WORKDIR}/spdif-player.service ${D}${systemd_system_unitdir}
     install -m 0644 ${WORKDIR}/hdmi-port-enable.service ${D}${systemd_system_unitdir}
@@ -80,6 +125,11 @@ do_install_append() {
     install -d ${D}/${sysconfdir}/dbus-1/system.d/
     install -m 0644 ${WORKDIR}/audio-manager.conf ${D}${sysconfdir}/dbus-1/system.d/
     install -m 0644 ${WORKDIR}/system-manager.service ${D}${systemd_system_unitdir}
+    
+    sed -i -e 's,@BINDIR@,${bindir},g'  \
+           -e 's,@RESTART_PREVENT@,${RESTART_PREVENT_EXIT_CODE},g'  \
+           -e 's,@RESTART_DELAY@,${RESTART_DELAY},g'  ${D}${systemd_system_unitdir}/*.service
+
 }
 
 SYSTEMD_SERVICE_${PN} = " \

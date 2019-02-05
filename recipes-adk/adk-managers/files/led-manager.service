@@ -1,14 +1,16 @@
 [Unit]
 Description=QSAP LED Manager
 Requires=dbus-launch.service
+ConditionPathExists=@CONFIG_LED_DB@
 After=dbus-launch.service
 
 [Service]
 Type=simple
 Restart=always
-RestartSec=5
+RestartPreventExitStatus=@RESTART_PREVENT@
+RestartSec=@RESTART_DELAY@
 EnvironmentFile=/tmp/dbus-session
-ExecStart=/usr/bin/led-manager
+ExecStart=@BINDIR@/led-manager
 
 [Install]
 WantedBy=multi-user.target

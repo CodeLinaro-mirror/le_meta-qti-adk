@@ -13,6 +13,10 @@ do_install_append() {
     install -m 0644 ${WORKDIR}/display-browser.service ${D}${systemd_system_unitdir}
     install -m 0644 ${WORKDIR}/display-bridge.service ${D}${systemd_system_unitdir}
 
+    sed -i -e 's,@BINDIR@,${bindir},g'  \
+           -e 's,@RESTART_PREVENT@,${RESTART_PREVENT_EXIT_CODE},g'  \
+           -e 's,@RESTART_DELAY@,${RESTART_DELAY},g' ${D}${systemd_system_unitdir}/*.service
+
     install -d ${D}${userfsdatadir}/display-manager
     cp -a ${WORKDIR}/web/* ${D}${userfsdatadir}/display-manager/
 }

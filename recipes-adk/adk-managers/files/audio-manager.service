@@ -1,14 +1,16 @@
 [Unit]
 Description=ADK Audio manager
 Requires=dbus-launch.service
+ConditionPathExists=@CONFIG_AUDIO_DB@
 After=dbus-launch.service pulseaudio.service
 
 [Service]
 Type=simple
 Restart=always
-RestartSec=5
+RestartPreventExitStatus=@RESTART_PREVENT@
+RestartSec=@RESTART_DELAY@
 EnvironmentFile=/tmp/dbus-session
-ExecStart=/usr/bin/audio-manager
+ExecStart=@BINDIR@/audio-manager
 
 [Install]
 WantedBy=multi-user.target

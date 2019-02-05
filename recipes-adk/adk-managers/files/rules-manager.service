@@ -1,14 +1,16 @@
 [Unit]
 Description=QSAP Rules Engine
+ConditionPathExists=@CONFIG_RULES_DB@
 Requires=dbus-launch.service
 After=dbus-launch.service
 
 [Service]
 Type=simple
 Restart=always
-RestartSec=5
+RestartPreventExitStatus=@RESTART_PREVENT@
+RestartSec=@RESTART_DELAY@
 EnvironmentFile=/tmp/dbus-session
-ExecStart=/usr/bin/rules-manager
+ExecStart=@BINDIR@/rules-manager
 
 [Install]
 WantedBy=multi-user.target
