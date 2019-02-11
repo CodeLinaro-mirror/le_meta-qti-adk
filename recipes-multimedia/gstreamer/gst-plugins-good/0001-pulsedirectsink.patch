@@ -31,7 +31,7 @@ index d685f915e..d563411e0 100644
    'pulsedeviceprovider.c',
    'pulseutil.c',
 diff --git a/ext/pulse/plugin.c b/ext/pulse/plugin.c
-index a2c8fe59d..492d673a9 100644
+index a2c8fe59d..eed7642dd 100644
 --- a/ext/pulse/plugin.c
 +++ b/ext/pulse/plugin.c
 @@ -26,6 +26,7 @@
@@ -46,7 +46,7 @@ index a2c8fe59d..492d673a9 100644
            GST_TYPE_PULSESINK))
      return FALSE;
  
-+  if (!gst_element_register (plugin, "pulsedirectsink", GST_RANK_NONE,
++  if (!gst_element_register (plugin, "pulsedirectsink", GST_RANK_MARGINAL,
 +          GST_TYPE_PULSEDIRECTSINK))
 +    return FALSE;
 +
