@@ -69,13 +69,13 @@ load-module module-bluetooth-discover
 load-module module-bluetooth-policy loopback_latency=1800
 
 ### Load module role exclusise for media.role=music
-load-module module-role-exclusive exclusive_roles=music global=true
+#load-module module-role-exclusive exclusive_roles=music global=true
 
 ### Load module role ducking
-load-module module-role-ducking trigger_roles=cue,tone,alarm,voiceui/alarm/cue,voiceui/alarm/voice-ui-session ducking_roles=music/cue/tone/voiceui/cue,tone,alarm,voiceui global=true
+#load-module module-role-ducking trigger_roles=cue,tone,alarm,voiceui/alarm/cue,voiceui/alarm/voice-ui-session ducking_roles=music/cue/tone/voiceui/cue,tone,alarm,voiceui global=true
 
 ### Load module role cork
-load-module module-role-cork trigger_roles=call,voice-ui-session cork_roles=music global=true
+#load-module module-role-cork trigger_roles=call,voice-ui-session cork_roles=music global=true
 
 ### Load module role ignore
-load-module module-role-ignore ignore_roles=tone active_roles=cue,alarm global=true
+#load-module module-role-ignore ignore_roles=tone active_roles=cue,alarm global=true
