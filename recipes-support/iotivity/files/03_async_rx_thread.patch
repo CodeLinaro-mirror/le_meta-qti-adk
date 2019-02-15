@@ -1,0 +1,195 @@
+diff --git a/resource/csdk/connectivity/api/cainterface.h b/resource/csdk/connectivity/api/cainterface.h
+index f6fc965f3..61206f947 100644
+--- a/resource/csdk/connectivity/api/cainterface.h
++++ b/resource/csdk/connectivity/api/cainterface.h
+@@ -231,6 +231,9 @@ CATransportAdapter_t CAGetSelectedNetwork();
+  */
+ CAResult_t CAHandleRequestResponse();
+
++void CAHandleRequestResponseAsync();
++void CAHandleRequestResponseAsyncExit();
++
+ #ifdef RA_ADAPTER
+ /**
+  * Set Remote Access information for XMPP Client.
+diff --git a/resource/csdk/connectivity/inc/camessagehandler.h b/resource/csdk/connectivity/inc/camessagehandler.h
+index c49e8c9ae..7e1bab72d 100644
+--- a/resource/csdk/connectivity/inc/camessagehandler.h
++++ b/resource/csdk/connectivity/inc/camessagehandler.h
+@@ -90,6 +90,8 @@ void CATerminateMessageHandler();
+  * Handler for receiving request and response callback in single thread model.
+  */
+ void CAHandleRequestResponseCallbacks();
++void CAHandleRequestResponseCbAsync();
++void CAHandleRequestResponseCbAsyncExit();
+
+ /**
+  * Setting the Callback funtion for network state change callback.
+diff --git a/resource/csdk/connectivity/src/caconnectivitymanager.c b/resource/csdk/connectivity/src/caconnectivitymanager.c
+index 3c974b3a8..787b9a130 100644
+--- a/resource/csdk/connectivity/src/caconnectivitymanager.c
++++ b/resource/csdk/connectivity/src/caconnectivitymanager.c
+@@ -505,6 +505,16 @@ CAResult_t CAHandleRequestResponse()
+     return CA_STATUS_OK;
+ }
+
++void CAHandleRequestResponseAsync()
++{
++    CAHandleRequestResponseCbAsync();
++}
++
++void CAHandleRequestResponseAsyncExit()
++{
++    CAHandleRequestResponseCbAsyncExit();
++}
++
+ CAResult_t CASelectCipherSuite(const uint16_t cipher, CATransportAdapter_t adapter)
+ {
+     (void)(adapter); // prevent unused-parameter warning when building release variant
+diff --git a/resource/csdk/connectivity/src/camessagehandler.c b/resource/csdk/connectivity/src/camessagehandler.c
+index aae34588d..963b92be6 100644
+--- a/resource/csdk/connectivity/src/camessagehandler.c
++++ b/resource/csdk/connectivity/src/camessagehandler.c
+@@ -851,6 +851,61 @@ exit:
+     OIC_TRACE_END();
+ }
+
++static bool process_receive_thread = true;
++void CAHandleRequestResponseCbAsync()
++{
++    while(process_receive_thread)
++    {
++        if (!process_receive_thread)
++        {
++            break;
++        }
++        oc_mutex_lock(g_receiveThread.threadMutex);
++        oc_cond_wait(g_receiveThread.threadCond, g_receiveThread.threadMutex);
++        oc_mutex_unlock(g_receiveThread.threadMutex);
++        if (!process_receive_thread)
++        {
++            break;
++        }
++        while (1) {
++            u_queue_message_t *item = u_queue_get_element(g_receiveThread.dataQueue);
++            if (NULL == item || NULL == item->msg)
++            {
++                break;
++            }
++            // get endpoint
++            CAData_t *td = (CAData_t *) item->msg;
++
++            if (td->requestInfo && g_requestHandler)
++            {
++                OIC_LOG_V(DEBUG, TAG, "request callback : %d", td->requestInfo->info.numOptions);
++                g_requestHandler(td->remoteEndpoint, td->requestInfo);
++            }
++            else if (td->responseInfo && g_responseHandler)
++            {
++                OIC_LOG_V(DEBUG, TAG, "response callback : %d", td->responseInfo->info.numOptions);
++                g_responseHandler(td->remoteEndpoint, td->responseInfo);
++            }
++            else if (td->errorInfo && g_errorHandler)
++            {
++                OIC_LOG_V(DEBUG, TAG, "error callback error: %d", td->errorInfo->result);
++                g_errorHandler(td->remoteEndpoint, td->errorInfo);
++            }
++            CADestroyData(item->msg, sizeof(CAData_t));
++            OICFree(item);
++        }
++    }
++    printf("Stack Exiting...\n");
++}
++
++void CAHandleRequestResponseCbAsyncExit()
++{
++    process_receive_thread = false;
++    oc_mutex_lock(g_receiveThread.threadMutex);
++    oc_cond_signal(g_receiveThread.threadCond);
++    oc_mutex_unlock(g_receiveThread.threadMutex);
++}
++
+ void CAHandleRequestResponseCallbacks()
+ {
+ #ifdef SINGLE_THREAD
+diff --git a/resource/csdk/stack/include/ocstack.h b/resource/csdk/stack/include/ocstack.h
+index 7e17b5149..36635c1af 100644
+--- a/resource/csdk/stack/include/ocstack.h
++++ b/resource/csdk/stack/include/ocstack.h
+@@ -130,6 +130,9 @@ OCStackResult OC_CALL OCStopMulticastServer();
+  */
+ OCStackResult OC_CALL OCProcess();
+
++void OC_CALL OCProcessAsync();
++void OC_CALL OCProcessAsyncExit();
++
+ /**
+  * This function discovers or Perform requests on a specified resource
+  * (specified by that Resource's respective URI).
+diff --git a/resource/csdk/stack/src/ocstack.c b/resource/csdk/stack/src/ocstack.c
+index 222954363..2edd1b6c3 100644
+--- a/resource/csdk/stack/src/ocstack.c
++++ b/resource/csdk/stack/src/ocstack.c
+@@ -3987,6 +3987,16 @@ OCStackResult OC_CALL OCProcess()
+     return OC_STACK_OK;
+ }
+
++void OCProcessAsync()
++{
++    CAHandleRequestResponseAsync();
++}
++
++void OCProcessAsyncExit()
++{
++    CAHandleRequestResponseAsyncExit();
++}
++
+ #ifdef WITH_PRESENCE
+ OCStackResult OC_CALL OCStartPresence(const uint32_t ttl)
+ {
+diff --git a/resource/include/InProcServerWrapper.h b/resource/include/InProcServerWrapper.h
+index 3d213bd48..878b9bddc 100644
+--- a/resource/include/InProcServerWrapper.h
++++ b/resource/include/InProcServerWrapper.h
+@@ -92,6 +92,7 @@ namespace OC
+         virtual OCStackResult getSupportedTransportsInfo(OCTpsSchemeFlags& supportedTps);
+     private:
+         void processFunc();
++        void processFuncAsync();
+         std::thread m_processThread;
+         bool m_threadRun;
+         std::weak_ptr<std::recursive_mutex> m_csdkLock;
+diff --git a/resource/src/InProcServerWrapper.cpp b/resource/src/InProcServerWrapper.cpp
+index c588b839f..a10f0a946 100644
+--- a/resource/src/InProcServerWrapper.cpp
++++ b/resource/src/InProcServerWrapper.cpp
+@@ -272,7 +272,8 @@ namespace OC
+         if (false == m_threadRun)
+         {
+             m_threadRun = true;
+-            m_processThread = std::thread(&InProcServerWrapper::processFunc, this);
++            //m_processThread = std::thread(&InProcServerWrapper::processFunc, this);
++            m_processThread = std::thread(&InProcServerWrapper::processFuncAsync, this);
+         }
+         return OC_STACK_OK;
+     }
+@@ -283,6 +284,7 @@ namespace OC
+
+         if(m_processThread.joinable())
+         {
++            OCProcessAsyncExit();
+             m_threadRun = false;
+             m_processThread.join();
+         }
+@@ -312,6 +314,11 @@ namespace OC
+         }
+     }
+
++    void InProcServerWrapper::processFuncAsync()
++    {
++        OCProcessAsync();
++    }
++
+     OCStackResult InProcServerWrapper::registerDeviceInfo(const OCDeviceInfo deviceInfo)
+     {
+         auto cLock = m_csdkLock.lock();

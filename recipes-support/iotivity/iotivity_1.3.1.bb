@@ -15,6 +15,7 @@ SRC_URI += "${url_iotivity}"
 SRC_URI += "file://01_build_config.patch"
 SRC_URI += "file://01_iotivity_pc.patch"
 SRC_URI += "file://02_observer_id_cleanup.patch"
+SRC_URI += "file://03_async_rx_thread.patch"
 
 url_tinycbor = "git://github.com/01org/tinycbor.git"
 SRCREV_tinycbor = "31c7f81d45d115d2007b1c881cbbd3a19618465c"
