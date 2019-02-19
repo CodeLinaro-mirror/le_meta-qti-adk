@@ -55,10 +55,10 @@ index a2c8fe59d..eed7642dd 100644
      return FALSE;
 diff --git a/ext/pulse/pulsedirectsink.c b/ext/pulse/pulsedirectsink.c
 new file mode 100644
-index 000000000..bd9e51e22
+index 000000000..8701ec4e7
 --- /dev/null
 +++ b/ext/pulse/pulsedirectsink.c
-@@ -0,0 +1,1373 @@
+@@ -0,0 +1,1403 @@
 +/*
 + * GStreamer
 + * Copyright (C) 2019 Linux Foundation. All rights reserved.
@@ -125,6 +125,7 @@ index 000000000..bd9e51e22
 +  PROP_MAXLENGTH,
 +  PROP_PREBUF,
 +  PROP_PROVIDE_CLOCK,
++  PROP_STREAM_PROPERTIES,
 +  PROP_LAST
 +};
 +
@@ -242,6 +243,12 @@ index 000000000..bd9e51e22
 +          "Provide a clock that can be used as the pipeline clock",
 +          DEFAULT_PROVIDE_CLOCK, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS));
 +
++  g_object_class_install_property (gobject_class,
++      PROP_STREAM_PROPERTIES,
++      g_param_spec_boxed ("stream-properties", "stream properties",
++          "list of pulseaudio stream properties",
++          GST_TYPE_STRUCTURE, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS));
++
 +  gst_element_class_set_static_metadata (gstelement_class,
 +      "PulseAudio Audio Direct Sink",
 +      "Sink/Audio", "Plays audio to a PulseAudio server",
@@ -276,6 +283,7 @@ index 000000000..bd9e51e22
 +  psink->device = DEFAULT_DEVICE;
 +  psink->stream = NULL;
 +  psink->format = NULL;
++  psink->properties = NULL;
 +
 +  psink->provide_clock = DEFAULT_PROVIDE_CLOCK;
 +  psink->timestamp = DEFAULT_TIMESTAMP;
@@ -334,6 +342,12 @@ index 000000000..bd9e51e22
 +          g_value_get_boolean (value));
 +      break;
 +
++    case PROP_STREAM_PROPERTIES:
++      if (psink->properties)
++        gst_structure_free (psink->properties);
++      psink->properties = gst_structure_copy (gst_value_get_structure (value));
++      break;
++
 +    default:
 +      G_OBJECT_WARN_INVALID_PROPERTY_ID (object, prop_id, pspec);
 +      break;
@@ -379,6 +393,10 @@ index 000000000..bd9e51e22
 +      g_value_set_boolean (value, psink->provide_clock);
 +      break;
 +
++    case PROP_STREAM_PROPERTIES:
++      gst_value_set_structure (value, psink->properties);
++      break;
++
 +    default:
 +      G_OBJECT_WARN_INVALID_PROPERTY_ID (object, prop_id, pspec);
 +      break;
@@ -394,9 +412,11 @@ index 000000000..bd9e51e22
 +  g_free (psink->device);
 +  g_free (psink->client_name);
 +
++  if (psink->properties)
++    gst_structure_free (psink->properties);
++
 +  gst_object_unref (psink->clock);
 +
-+  /* TODO: free any properties or proplist */
 +  G_OBJECT_CLASS (parent_class)->finalize (obj);
 +}
 +
@@ -1125,6 +1145,7 @@ index 000000000..bd9e51e22
 +  pa_format_info *formats[1];
 +  pa_stream_flags_t flags;
 +  pa_buffer_attr wanted;
++  pa_proplist *proplist = NULL;
 +  const gchar *name;
 +
 +  pa_threaded_mainloop_lock (psink->mainloop);
@@ -1156,9 +1177,12 @@ index 000000000..bd9e51e22
 +
 +  formats[0] = psink->format;
 +
++  if (psink->properties)
++    proplist = gst_pulse_make_proplist (psink->properties);
++
 +  /* create a stream */
 +  if (!(psink->stream =
-+          pa_stream_new_extended (psink->context, name, formats, 1, NULL)))
++          pa_stream_new_extended (psink->context, name, formats, 1, proplist)))
 +    goto stream_failed;
 +
 +  /* install essential callbacks */
@@ -1210,11 +1234,17 @@ index 000000000..bd9e51e22
 +  psink->compressed = pa_format_info_is_compressed (psink->format);
 +  psink->bpf = GST_AUDIO_INFO_BPF (&spec.info);
 +
++  if (proplist)
++    pa_proplist_free (proplist);
++
 +  return TRUE;
 +
 +/* ERRORS */
 +unlock_and_fail:
 +  {
++    if (proplist)
++      pa_proplist_free (proplist);
++
 +    gst_pulsedirectsink_destroy_stream (psink);
 +    pa_threaded_mainloop_unlock (psink->mainloop);
 +    return FALSE;
@@ -1434,10 +1464,10 @@ index 000000000..bd9e51e22
 +}
 diff --git a/ext/pulse/pulsedirectsink.h b/ext/pulse/pulsedirectsink.h
 new file mode 100644
-index 000000000..aa4b413c9
+index 000000000..60a40bbcb
 --- /dev/null
 +++ b/ext/pulse/pulsedirectsink.h
-@@ -0,0 +1,86 @@
+@@ -0,0 +1,88 @@
 +/*
 + * GStreamer
 + * Copyright (C) 2019 Linux Foundation. All rights reserved.
@@ -1506,6 +1536,8 @@ index 000000000..aa4b413c9
 +  gboolean compressed;
 +  GstClock *clock;
 +  gboolean corked;
++
++  GstStructure *properties;
 +
 +  volatile gint unlocked;
 +};
