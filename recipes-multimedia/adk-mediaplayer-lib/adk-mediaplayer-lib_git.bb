@@ -2,7 +2,9 @@ DESCRIPTION = "MediaPlayer Library"
 DEPENDS = "gstreamer1.0 \
            gstreamer1.0-plugins-base \
            glib-2.0 \
-           systemd"
+           systemd \
+           adk-config \
+           configdb"
 LICENSE = "BSD-3-Clause"
 LIC_FILES_CHKSUM = "file://${COREBASE}/meta/files/common-licenses/${LICENSE};md5=550794465ba0ec5312d6919e203a55f9"
 
@@ -12,8 +14,11 @@ SRC_URI = "file://${BPN} \
         git://source.codeaurora.org/quic/lc/external/github.com/google/googletest;nobranch=1;tag=release-1.8.0;destsuffix=${BPN}/gtest"
 
 S = "${WORKDIR}/${BPN}"
-EXTRA_OECMAKE += "-DGTEST_DIR=${S}/gtest"
-EXTRA_OECMAKE += "-DDATA_DIR=/usr/share/${BPN}/media"
+EXTRA_OECMAKE = " \
+                 -DGTEST_DIR="${S}/gtest" \
+                 -DDATA_DIR="/usr/share/${BPN}/media" \
+                 -DCONFIG_MEDIAPLAYER_DB="/data/adk.mediaplayer.db" \
+                "
 
 inherit cmake pkgconfig
 
