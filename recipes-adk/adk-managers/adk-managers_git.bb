@@ -37,7 +37,7 @@ CONNECTIVITY_MANAGER_ENABLE_ZIGBEE_CONTROL ??= "ON"
 RDEPENDS_${PN} += "${@ 'quartz-host quartz-host-lib' if d.getVar('CONNECTIVITY_MANAGER_ENABLE_ZIGBEE_CONTROL') == "ON" else ''}"
 
 EXTRA_OECMAKE = " \
-                 -DCONFIG_RULES_DB="/data/adk.system.db" \
+                 -DCONFIG_SYSTEM_DB="/data/adk.system.db" \
                  -DCONFIG_RULES_DB="/data/adk.rules.db" \
                  -DCONFIG_AUDIO_DB="/data/adk.audiomanager.db" \
                  -DCONFIG_CORE_DB="/data/adk.core.db" \
