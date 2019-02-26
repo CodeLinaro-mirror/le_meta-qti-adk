@@ -55,10 +55,10 @@ index a2c8fe59d..eed7642dd 100644
      return FALSE;
 diff --git a/ext/pulse/pulsedirectsink.c b/ext/pulse/pulsedirectsink.c
 new file mode 100644
-index 000000000..8701ec4e7
+index 000000000..896933bec
 --- /dev/null
 +++ b/ext/pulse/pulsedirectsink.c
-@@ -0,0 +1,1403 @@
+@@ -0,0 +1,1420 @@
 +/*
 + * GStreamer
 + * Copyright (C) 2019 Linux Foundation. All rights reserved.
@@ -1030,7 +1030,24 @@ index 000000000..8701ec4e7
 +gst_pulsedirect_stream_event_cb (pa_stream * p, const char *name,
 +    pa_proplist * pl, void *userdata)
 +{
-+  /* TODO */
++  GstPulseDirectSink *psink;
++  psink = GST_PULSEDIRECTSINK_CAST (userdata);
++
++  if (!strcmp (name, PA_STREAM_EVENT_REQUEST_CORK)) {
++    /* the stream wants to PAUSE, post a message for the application. */
++    GST_DEBUG_OBJECT (psink, "got request for CORK");
++    gst_element_post_message (GST_ELEMENT_CAST (psink),
++        gst_message_new_request_state (GST_OBJECT_CAST (psink),
++            GST_STATE_PAUSED));
++
++  } else if (!strcmp (name, PA_STREAM_EVENT_REQUEST_UNCORK)) {
++    GST_DEBUG_OBJECT (psink, "got request for UNCORK");
++    gst_element_post_message (GST_ELEMENT_CAST (psink),
++        gst_message_new_request_state (GST_OBJECT_CAST (psink),
++            GST_STATE_PLAYING));
++  } else {
++    GST_DEBUG_OBJECT (psink, "got unknown event %s", name);
++  }
 +}
 +
 +static gboolean
