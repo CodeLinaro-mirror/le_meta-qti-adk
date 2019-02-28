@@ -84,7 +84,7 @@ do_install_append() {
     #modular-client Setup Files
     if ${@bb.utils.contains('PACKAGECONFIG', 'modular-client', 'true', 'false', d)}; then
         install -m 0644 ${WORKDIR}/sdk_setup/modular/asr-nlu/qualcomm/HeySnapdragon.uim ${D}${userfsdatadir}/voice-ui-framework
-        install -m 0644 ${WORKDIR}/sdk_setup/modular/asr-nlu/qualcomm/model.fixed.1.0_1.2.0.asr ${D}${userfsdatadir}/voice-ui-framework
+        install -m 0644 ${WORKDIR}/sdk_setup/modular/asr-nlu/qualcomm/model.float.1.0_1.3.0.asr ${D}${userfsdatadir}/voice-ui-framework
         install -m 0644 ${WORKDIR}/sdk_setup/modular/asr-nlu/qualcomm/canned_mp3_files/*.mp3 ${D}${userfsdatadir}/voice-ui-framework
     fi
     #AVS Setup Files
