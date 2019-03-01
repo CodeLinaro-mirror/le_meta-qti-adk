@@ -34,6 +34,7 @@ CONNECTIVITY_MANAGER_BT_CONTROL_ENABLED ??= "ON"
 RDEPENDS_${PN} += "${@ 'btdaemon' if d.getVar('CONNECTIVITY_MANAGER_BT_CONTROL_ENABLED') == "ON" else ''}"
 
 CONNECTIVITY_MANAGER_ENABLE_ZIGBEE_CONTROL ??= "ON"
+
 BUTTON_MANAGER_CONFIG_BUTTON_DB ??= "/data/adk.button.db"
 RULES_MANAGER_CONFIG_RULES_DB   ??= "/data/adk.rules.db"
 AUDIO_MANAGER_CONFIG_AUDIO_DB ??= "/data/adk.audiomanager.db"
@@ -43,6 +44,7 @@ CONNECTIVITY_MANAGER_CONFIG_CONNECTIVITY_STATES_DB ??= "/data/adk.connectivity.s
 CONNECTIVITY_MANAGER_CONFIG_CONNECTIVITY_WIFI_DB ??= "/data/adk.connectivity.wifi.db"
 CONNECTIVITY_MANAGER_CONFIG_CONNECTIVITY_BT_DB ??= "/data/adk.connectivity.bt.db"
 CONNECTIVITY_MANAGER_CONFIG_CONNECTIVITY_ZIGBEE_DB ??= "/data/adk.connectivity.zigbee.db" 
+CONNECTIVITY_MANAGER_CONFIG_CONNECTIVITY_COEX_DB ??= "/data/adk.connectivity.coex.db"
 
 # This number is taken from sysexits for EX_CONFIG
 RESTART_PREVENT_EXIT_CODE ??= "78"
@@ -62,6 +64,7 @@ EXTRA_OECMAKE = " \
                  -DCONFIG_CONNECTIVITY_BT_DB="${CONNECTIVITY_MANAGER_CONFIG_CONNECTIVITY_BT_DB}" \
                  -DCONFIG_CONNECTIVITY_STATES_DB="${CONNECTIVITY_MANAGER_CONFIG_CONNECTIVITY_STATES_DB}" \
                  -DCONFIG_CONNECTIVITY_ZIGBEE_DB="${CONNECTIVITY_MANAGER_CONFIG_CONNECTIVITY_ZIGBEE_DB}" \
+                 -DCONFIG_CONNECTIVITY_COEX_DB="${CONNECTIVITY_MANAGER_CONFIG_CONNECTIVITY_COEX_DB}" \
                  -DCONFIG_DEVICE_DB="${CONNECTIVITY_MANAGER_CONFIG_DEVICE_DB}" \
                  -DCONFIG_LED_DB="${LED_MANAGER_CONFIG_LED_DB}" \
                  -DWITH_CONNECTIVITY_MANAGER=ON \
@@ -82,6 +85,7 @@ do_install_append() {
     install -d ${D}${base_sbindir}
     install -m 0755 ${S}/connectivity-manager/src/wifi-control/adk_wifi_config_update ${D}${base_sbindir}
     install -m 0755 ${S}/connectivity-manager/src/wifi-control/adk_wifi_wpa_supplicant_update ${D}${base_sbindir}
+
     install -d ${D}${systemd_system_unitdir}
     # Install and process the connectivity-manager service file.
     install -m 0644 ${WORKDIR}/connectivity-manager.service ${D}${systemd_system_unitdir}
