@@ -2,7 +2,7 @@ DESCRIPTION = "QTI Voice UI Framework"
 LICENSE = "BSD-3-Clause"
 LIC_FILES_CHKSUM = "file://${COREBASE}/meta/files/common-licenses/${LICENSE};md5=550794465ba0ec5312d6919e203a55f9"
 
-PR = "r21"
+PR = "r22"
 WORKSPACE_VUIFWORKDIR = "adk-voice-ui-framework"
 
 FILESPATH_prepend = "${WORKSPACE}/vendor/qcom/opensource:"
@@ -35,7 +35,7 @@ PACKAGECONFIG[baidu] = ",,,"
 #TBD for Vipertooth
 DEPENDS += "${@bb.utils.contains('MACHINE', 'apq8009', 'curl adk-config adk-ipc jsoncpp gstreamer1.0 gstreamer1.0-plugins-base pa-qti-soundtrigger', '', d)} \
             ${@bb.utils.contains('MACHINE', 'apq8017', 'curl adk-config adk-ipc jsoncpp gstreamer1.0 gstreamer1.0-plugins-base pa-qti-soundtrigger', '', d)} \
-            ${@bb.utils.contains('BASEMACHINE', 'qcs40x', 'curl adk-config adk-ipc jsoncpp gstreamer1.0 gstreamer1.0-plugins-base pa-qti-soundtrigger system-media adk-mediaplayer-lib adk-messages adk-message-service', '', d)} \
+            ${@bb.utils.contains('BASEMACHINE', 'qcs40x', 'curl adk-config adk-ipc jsoncpp gstreamer1.0 gstreamer1.0-plugins-base pa-qti-soundtrigger system-media adk-mediaplayer-lib adk-messages adk-message-service adk-utils', '', d)} \
             ${@bb.utils.contains('PACKAGECONFIG', 'avs modular-client', 'gtest', '', d)} \
            "
 
