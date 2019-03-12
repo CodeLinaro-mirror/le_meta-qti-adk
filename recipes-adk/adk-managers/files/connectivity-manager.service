@@ -1,5 +1,5 @@
 [Unit]
-Description=QSAP Connectivity Manager
+Description=ADK Connectivity Manager
 Requires=dbus-launch.service
 ConditionPathExists=@CONFIG_DEVICE_DB@
 ConditionPathExists=@CONFIG_CONNECTIVITY_STATES_DB@
@@ -10,6 +10,7 @@ After=dbus-launch.service
 After=btdaemon.service
 After=QCMAP_ConnectionManagerd.service
 After=iotd.service
+After=data.mount
 
 [Service]
 Type=simple

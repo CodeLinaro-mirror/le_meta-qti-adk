@@ -1,8 +1,9 @@
 [Unit]
-Description=QSAP LED Manager
+Description=ADK LED Manager
 Requires=dbus-launch.service
 ConditionPathExists=@CONFIG_LED_DB@
 After=dbus-launch.service
+After=data.mount
 
 [Service]
 Type=simple

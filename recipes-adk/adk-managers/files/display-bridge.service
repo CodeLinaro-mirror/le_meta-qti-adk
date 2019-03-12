@@ -1,5 +1,5 @@
 [Unit]
-Description=QSAP Display IPC Bridge
+Description=ADK Display IPC Bridge
 Requires=dbus-launch.service
 After=dbus-launch.service
 

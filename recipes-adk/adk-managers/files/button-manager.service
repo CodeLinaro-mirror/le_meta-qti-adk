@@ -1,8 +1,9 @@
 [Unit]
-Description=QSAP Button Manager
+Description=ADK Button Manager
 ConditionPathExists=@CONFIG_BUTTON_DB@
 Requires=dbus-launch.service
 After=dbus-launch.service
+After=data.mount
 
 [Service]
 Type=simple

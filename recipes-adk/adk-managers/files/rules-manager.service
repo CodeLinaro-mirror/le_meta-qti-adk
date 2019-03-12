@@ -1,8 +1,9 @@
 [Unit]
-Description=QSAP Rules Engine
+Description=ADK Rules Engine
 ConditionPathExists=@CONFIG_RULES_DB@
 Requires=dbus-launch.service
 After=dbus-launch.service
+After=data.mount
 
 [Service]
 Type=simple

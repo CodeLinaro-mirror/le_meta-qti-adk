@@ -3,6 +3,7 @@ Description=ADK Audio manager
 Requires=dbus-launch.service
 ConditionPathExists=@CONFIG_AUDIO_DB@
 After=dbus-launch.service pulseaudio.service
+After=data.mount
 
 [Service]
 Type=simple
