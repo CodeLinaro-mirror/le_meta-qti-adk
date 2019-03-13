@@ -3,6 +3,7 @@ Description=BT Property Daemon
 Type=forking
 Requires=dbus-launch.service
 After=dbus-launch.service
+After=data.mount
 
 [Service]
 Restart=always
