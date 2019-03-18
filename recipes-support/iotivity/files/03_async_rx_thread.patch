@@ -112,6 +112,22 @@ index aae34588d..963b92be6 100644
  void CAHandleRequestResponseCallbacks()
  {
  #ifdef SINGLE_THREAD
+diff --git a/resource/csdk/include/octypes.h b/resource/csdk/include/octypes.h
+index 440f24467..af05b36fb 100644
+--- a/resource/csdk/include/octypes.h
++++ b/resource/csdk/include/octypes.h
+@@ -1160,9 +1160,9 @@ typedef void * OCRequestHandle;
+  * Unique identifier for each observation request. Used when observations are
+  * registered or de-registered. Used by entity handler to signal specific
+  * observers to be notified of resource changes.
+- * There can be maximum of 256 observations per server.
++ * There can be maximum of 65536 observations per server.
+  */
+-typedef uint8_t OCObservationId;
++typedef uint16_t OCObservationId;
+
+ /**
+  * Sequence number is a 24 bit field,
 diff --git a/resource/csdk/stack/include/ocstack.h b/resource/csdk/stack/include/ocstack.h
 index 7e17b5149..36635c1af 100644
 --- a/resource/csdk/stack/include/ocstack.h
