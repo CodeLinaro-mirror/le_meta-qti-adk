@@ -300,16 +300,16 @@ do_configure_prepend() {
 }
 
 # Build the qahw module on qcs40x when 32-bit
-DEPENDS_append_qcs40x = "${@base_conditional('SITEINFO_BITS', '32', ' qahw audiohal', '', d)}"
-EXTRA_OECONF_append_qcs40x += "${@base_conditional('SITEINFO_BITS', '32', ' --with-qahw-api=${STAGING_INCDIR}/mm-audio/qahw_api/inc', '', d)}"
-EXTRA_OECONF_append_qcs40x += "${@base_conditional('SITEINFO_BITS', '32', ' --with-qahw=${STAGING_INCDIR}/mm-audio/qahw/inc', '', d)}"
-RDEPENDS_pulseaudio-server_append_qcs40x += "${@base_conditional('SITEINFO_BITS', '32', ' pulseaudio-module-qahw-card', '', d)}"
+DEPENDS_append_qcs40x = "${@oe.utils.conditional('SITEINFO_BITS', '32', ' qahw audiohal', '', d)}"
+EXTRA_OECONF_append_qcs40x += "${@oe.utils.conditional('SITEINFO_BITS', '32', ' --with-qahw-api=${STAGING_INCDIR}/mm-audio/qahw_api/inc', '', d)}"
+EXTRA_OECONF_append_qcs40x += "${@oe.utils.conditional('SITEINFO_BITS', '32', ' --with-qahw=${STAGING_INCDIR}/mm-audio/qahw/inc', '', d)}"
+RDEPENDS_pulseaudio-server_append_qcs40x += "${@oe.utils.conditional('SITEINFO_BITS', '32', ' pulseaudio-module-qahw-card', '', d)}"
 
 # Build the qsthw module on qcs40x when 32-bit
-DEPENDS_append_qcs40x = "${@base_conditional('SITEINFO_BITS', '32', ' qsthw qsthw-api', '', d)}"
-EXTRA_OECONF_append_qcs40x += "${@base_conditional('SITEINFO_BITS', '32', ' --with-qsthw=${STAGING_INCDIR}/mm-audio/qsthw_api', '', d)}"
-RDEPENDS_pulseaudio-server_append_qcs40x += "${@base_conditional('SITEINFO_BITS', '32', ' pulseaudio-module-qsthw', '', d)}"
-RDEPENDS_pulseaudio-server_append_qcs40x += "${@base_conditional('SITEINFO_BITS', '32', ' pulseaudio-module-dbus-protocol', '', d)}"
+DEPENDS_append_qcs40x = "${@oe.utils.conditional('SITEINFO_BITS', '32', ' qsthw qsthw-api', '', d)}"
+EXTRA_OECONF_append_qcs40x += "${@oe.utils.conditional('SITEINFO_BITS', '32', ' --with-qsthw=${STAGING_INCDIR}/mm-audio/qsthw_api', '', d)}"
+RDEPENDS_pulseaudio-server_append_qcs40x += "${@oe.utils.conditional('SITEINFO_BITS', '32', ' pulseaudio-module-qsthw', '', d)}"
+RDEPENDS_pulseaudio-server_append_qcs40x += "${@oe.utils.conditional('SITEINFO_BITS', '32', ' pulseaudio-module-dbus-protocol', '', d)}"
 
 FILES_${PN}-module-qahw-card += "${datadir}/pulseaudio/qahw"
 

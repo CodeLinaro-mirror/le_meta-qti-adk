@@ -15,7 +15,7 @@ inherit cmake
 S = "${WORKDIR}/soxr-${PV}-Source"
 
 # Set endianness test result
-EXTRA_OECMAKE += "-DHAVE_WORDS_BIGENDIAN_EXITCODE=${@base_conditional('SITEINFO_ENDIANNESS', 'be', '0', '1', d)}"
+EXTRA_OECMAKE += "-DHAVE_WORDS_BIGENDIAN_EXITCODE=${@oe.utils.conditional('SITEINFO_ENDIANNESS', 'be', '0', '1', d)}"
 
 # Disable tests
 EXTRA_OECMAKE += "-DBUILD_TESTS:BOOL=OFF -DBUILD_LSR_TESTS:BOOL=OFF"
