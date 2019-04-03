@@ -10,6 +10,7 @@ SRC_URI_append = " \
   file://0006-pulse-Add-channel-mapping-for-newly-added-positions.patch \
   file://0001-pulsedirectsink.patch \
   https://gitlab.freedesktop.org/gstreamer/gst-plugins-good/commit/f0bdec32c1e8c4d67b0a8a0414900f2e1061740c.patch;name=pulsesink-null-caps \
+  file://0001-add-support-to-set-prebuf-in-properties.patch \
 "
 
 SRC_URI[pulsesink-null-caps.md5] = "81a7c1d4f04d0119865ba3ac223261e7"
