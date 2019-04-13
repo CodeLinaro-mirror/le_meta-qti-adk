@@ -1,14 +1,15 @@
 [Unit]
-Description=QSAP Display IPC Bridge
+Description=ADK Display IPC Bridge
 Requires=dbus-launch.service
 After=dbus-launch.service
 
 [Service]
 Type=simple
 Restart=always
-RestartSec=5
+RestartPreventExitStatus=@RESTART_PREVENT@
+RestartSec=@RESTART_DELAY@
 EnvironmentFile=/tmp/dbus-session
-ExecStart=/usr/bin/display-bridge.server
+ExecStart=@BINDIR@/display-bridge.server
 
 [Install]
 WantedBy=multi-user.target

@@ -1,18 +1,24 @@
 [Unit]
-Description=QSAP Connectivity Manager
+Description=ADK Connectivity Manager
 Requires=dbus-launch.service
+ConditionPathExists=@CONFIG_DEVICE_DB@
+ConditionPathExists=@CONFIG_CONNECTIVITY_STATES_DB@
+ConditionPathExists=@CONFIG_CONNECTIVITY_BT_DB@
+ConditionPathExists=@CONFIG_CONNECTIVITY_WIFI_DB@
+ConditionPathExists=@CONFIG_CONNECTIVITY_ZIGBEE_DB@
 After=dbus-launch.service
 After=btdaemon.service
 After=QCMAP_ConnectionManagerd.service
 After=iotd.service
-
+After=data.mount
 
 [Service]
 Type=simple
 Restart=always
-RestartSec=5
+RestartPreventExitStatus=@RESTART_PREVENT@
+RestartSec=@RESTART_DELAY@
 EnvironmentFile=/tmp/dbus-session
-ExecStart=/usr/bin/connectivity-manager
+ExecStart=@BINDIR@/connectivity-manager
 
 [Install]
 WantedBy=multi-user.target

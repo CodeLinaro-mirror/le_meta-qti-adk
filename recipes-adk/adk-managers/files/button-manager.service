@@ -1,15 +1,17 @@
 [Unit]
-Description=QSAP Button Manager
-ConditionPathExists=/data/adk.button.db
+Description=ADK Button Manager
+ConditionPathExists=@CONFIG_BUTTON_DB@
 Requires=dbus-launch.service
 After=dbus-launch.service
+After=data.mount
 
 [Service]
 Type=simple
 Restart=always
-RestartSec=5
+RestartPreventExitStatus=@RESTART_PREVENT@
+RestartSec=@RESTART_DELAY@
 EnvironmentFile=/tmp/dbus-session
-ExecStart=/usr/bin/button-manager
+ExecStart=@BINDIR@/button-manager
 
 [Install]
 WantedBy=multi-user.target
