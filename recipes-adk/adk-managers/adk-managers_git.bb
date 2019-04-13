@@ -26,8 +26,7 @@ SRC_URI = "file://adk-managers/ \
            "
 
 S = "${WORKDIR}/adk-managers"
-
-RDEPENDS_${PN} = "data dsutils qmi qmi-framework libnl lighttpd lighttpd-module-rewrite pulseaudio adk-mediaplayer-lib adk-messages adk-message-service "
+RDEPENDS_${PN} = "data dsutils qmi qmi-framework libnl lighttpd lighttpd-module-rewrite pulseaudio adk-mediaplayer-lib adk-messages adk-message-service pulseaudio-module-remap-sink pulseaudio-module-combine-sink"
 
 # BT-daemon is added to RDEPENDS if BT control feature is enabled in Connectivity Manager
 CONNECTIVITY_MANAGER_BT_CONTROL_ENABLED ??= "ON"
