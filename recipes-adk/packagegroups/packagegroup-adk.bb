@@ -14,7 +14,6 @@ PACKAGES = " \
 
 RDEPENDS_packagegroup-adk = " \
     adk-managers \
-    voice-ui-framework \
     iotsys \
     "
 
