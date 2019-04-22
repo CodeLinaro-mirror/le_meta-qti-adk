@@ -33,7 +33,7 @@ RDEPENDS_${PN} = "data dsutils qmi qmi-framework libnl lighttpd lighttpd-module-
 CONNECTIVITY_MANAGER_BT_CONTROL_ENABLED ??= "ON"
 RDEPENDS_${PN} += "${@ 'btdaemon' if d.getVar('CONNECTIVITY_MANAGER_BT_CONTROL_ENABLED') == "ON" else ''}"
 
-CONNECTIVITY_MANAGER_ENABLE_ZIGBEE_CONTROL ??= "${@bb.utils.contains('MACHINE_ARCH', 'qcs405_som1', 'ON', 'OFF', d)}"
+CONNECTIVITY_MANAGER_ENABLE_ZIGBEE_CONTROL ??= "ON"
 
 BUTTON_MANAGER_CONFIG_BUTTON_DB ??= "/data/adk.button.db"
 RULES_MANAGER_CONFIG_RULES_DB   ??= "/data/adk.rules.db"
