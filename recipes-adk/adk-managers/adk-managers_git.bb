@@ -149,4 +149,4 @@ SYSTEMD_SERVICE_${PN} = " \
                         "
 
 # display-manager is optional on some targets.
-include ${BASEMACHINE}/${MACHINE}-display-manager.inc
+#include ${BASEMACHINE}/${MACHINE}-display-manager.inc
