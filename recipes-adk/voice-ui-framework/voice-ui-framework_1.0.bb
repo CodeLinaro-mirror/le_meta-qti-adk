@@ -58,6 +58,7 @@ EXTRA_OECMAKE = " \
                   ${@bb.utils.contains('PACKAGECONFIG', 'modular-client', '-DBUILD_MODULAR_CLIENT=1', '', d)} \
                   -DSYSROOT_DIR="${STAGING_DIR_TARGET}" \
                   -DCONFIG_VOICEUI_DB_PATH=${userfsdatadir}/adk.voiceui.db \
+                  -DCONFIG_AUDIOMANAGER_DB_PATH=${userfsdatadir}/adk.audiomanager.db \
                 "
 
 
