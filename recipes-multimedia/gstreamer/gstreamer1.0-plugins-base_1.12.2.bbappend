@@ -6,5 +6,5 @@ SRC_URI_append = " \
   https://gitlab.freedesktop.org/gstreamer/gst-plugins-base/commit/5767d65321ce34daeaf6a63d757390b80d44f8c2.patch;name=he-aac-rate-fix \
 "
 
-SRC_URI[he-aac-rate-fix.md5sum] = "9fea6a9dbf3304dac7f32e74ba105d69"
-SRC_URI[he-aac-rate-fix.sha256sum] = "e615f312dc1885f55a4917dcae865e8326b3ef5633207a13949c82e3cdade581"
+SRC_URI[he-aac-rate-fix.md5sum] = "204111a4f2a5cfd5c36bdb65ceeb14c0"
+SRC_URI[he-aac-rate-fix.sha256sum] = "f6a22569f460a9efcc67822a5078f32cdbf89cd76e58026b85be185398ca798f"
