@@ -2,7 +2,7 @@ DESCRIPTION = "QTI Voice UI Framework"
 LICENSE = "BSD-3-Clause"
 LIC_FILES_CHKSUM = "file://${COREBASE}/meta/files/common-licenses/${LICENSE};md5=550794465ba0ec5312d6919e203a55f9"
 
-PR = "r22"
+PR = "r23"
 WORKSPACE_VUIFWORKDIR = "adk-voice-ui-framework"
 
 FILESPATH_prepend = "${WORKSPACE}/vendor/qcom/opensource:"
@@ -23,7 +23,7 @@ inherit cmake systemd
 PACKAGECONFIG ??= "avs modular-client"
 
 #Syntax : PACKAGECONFIG[f1] = "--with-f1,--without-f1,build-deps-f1,rt-deps-f1"
-PACKAGECONFIG[avs] = ",,avs-device-sdk,avs-device-sdk ( >= 1.10)"
+PACKAGECONFIG[avs] = ",,avs-device-sdk,avs-device-sdk ( >= 1.13)"
 PACKAGECONFIG[modular-client] = ",,qti-local-asr,qti-local-asr-staticdev"
 PACKAGECONFIG[cortana] = ",,,"
 PACKAGECONFIG[googleassistant] = ",,,"
