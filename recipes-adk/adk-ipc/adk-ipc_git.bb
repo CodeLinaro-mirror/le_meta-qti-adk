@@ -14,8 +14,7 @@ SRC_URI = "file://adk-ipc/ \
 
 S = "${WORKDIR}/adk-ipc"
 
-RDEPENDS_${PN} = "dbus-lib glib-2.0 dbus-glib dbus-cpp python3-dbus \
-                  python3-pygobject python3-protobuf"
+RDEPENDS_${PN} = "dbus-lib glib-2.0 dbus-glib dbus-cpp"
 
 PACKAGES =+ "${PN}-lib"
 

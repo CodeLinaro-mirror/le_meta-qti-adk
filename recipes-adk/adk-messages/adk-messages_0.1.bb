@@ -21,13 +21,5 @@ do_compile_append() {
     ${SRC_DIR}/process_proto.sh ${SRC_DIR}/adk_message ${SRC_DIR}/messages
 }
 
-PYTHON_MESSAGE_LIB="messages_python"
-FILES_${PN} += "${userfsdatadir}/${PYTHON_MESSAGE_LIB}/*"
-
-do_install_append() {
-    install -d ${D}${userfsdatadir}/${PYTHON_MESSAGE_LIB}
-    cp -r ${SRC_DIR}/messages_python/* ${D}${userfsdatadir}/${PYTHON_MESSAGE_LIB}/
-}
-
 inherit cmake pkgconfig systemd
 
