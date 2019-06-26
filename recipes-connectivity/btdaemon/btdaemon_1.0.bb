@@ -11,7 +11,6 @@ SRC_URI = " \
         file://vendor/qcom/opensource/bt-daemon/ \
         file://btdaemon.conf \
         file://btdaemon.service \
-        file://btproperty.service \
         "
 
 S = "${WORKDIR}/vendor/qcom/opensource/bt-daemon/"
@@ -31,10 +30,9 @@ FILES_${PN} += " \
 do_install_append() {
         install -d ${D}${systemd_system_unitdir}
         install -m 0644 ${WORKDIR}/btdaemon.service ${D}${systemd_system_unitdir}
-        install -m 0644 ${WORKDIR}/btproperty.service ${D}${systemd_system_unitdir}
 
         install -d ${D}/${sysconfdir}/dbus-1/system.d/
         install -m 0644 ${WORKDIR}/btdaemon.conf ${D}${sysconfdir}/dbus-1/system.d/
 }
 
-SYSTEMD_SERVICE_${PN} = "btdaemon.service btproperty.service"
+SYSTEMD_SERVICE_${PN} = "btdaemon.service"
