@@ -2,7 +2,7 @@ SUMMARY = "ADK software managers project"
 SECTION = "base"
 LICENSE = "BSD-3-Clause"
 LIC_FILES_CHKSUM = "file://${COREBASE}/meta/files/common-licenses/${LICENSE};md5=550794465ba0ec5312d6919e203a55f9"
-DEPENDS = "adk-utils adk-config adk-ipc data dsutils qmi qmi-framework libnl pulseaudio adk-mediaplayer-lib pa-qti-effect sqlite3-native gtest pa-qti-loopback boost"
+DEPENDS = "adk-utils adk-config adk-ipc data dsutils qmi qmi-framework libnl pulseaudio adk-mediaplayer-lib pa-qti-effect sqlite3-native gtest pa-qti-loopback boost libsystemdq"
 # The following dependencies are to fix the compilation when using the prebuilt
 # version of "data" (missing header, missing libraries), likely caused by a bug
 # in the way tasks dependencies are computed by bitbake when using a prebuilt
