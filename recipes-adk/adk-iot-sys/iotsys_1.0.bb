@@ -14,7 +14,10 @@ S = "${WORKDIR}/adk-iot-sys/"
 DEPENDS = "adk-utils adk-message-service adk-config iotivity gtest"
 RDEPENDS_${PN} += "iotivity adk-managers adk-message-service"
 
-EXTRA_OECMAKE += "-DCONFIG_FILENAME=${userfsdatadir}/iotsys.db"
+EXTRA_OECMAKE += "\
+    -DDEVICE_CONFIG_FILENAME=${userfsdatadir}/adk.device.db \
+    -DVOICEUI_CONFIG_FILENAME=${userfsdatadir}/adk.voiceui.db \
+    "
 
 inherit cmake systemd
 
