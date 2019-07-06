@@ -51,7 +51,8 @@ load-module module-switch-on-port-available
 
 ### Automatically move streams to the default sink if the sink they are
 ### connected to dies, similar for sources
-load-module module-rescue-streams
+### Needs to be commented out to avoid pulseaudio hang during removal of bluetooth sink 
+#load-module module-rescue-streams
 
 ### Make sure we always have a sink around, even if it is a null sink.
 load-module module-always-sink
@@ -82,3 +83,15 @@ load-module module-position-event-sounds
 
 ### Load module virtualx
 load-module module-virtualx-sink filter=virtualx
+### static sink graph for handling BT Sink devices
+load-module module-null-sink sink_name=bt_proxy
+
+### Required to create sink-input of bt_proxy
+load-module module-remap-sink sink_name=bt_proxy_remap remix=yes master=bt_proxy channels=2 master_channel_map=front-left,front-right channel_map=front-left,front-right
+
+### Create splitter_music connected to offload0 and bt_proxy_remap
+load-module module-combine-sink slaves=offload0,bt_proxy_remap sink_name=splitter_music
+
+### Make splitter_music default sink of pulseaudio
+set-default-sink splitter_music
+
