@@ -1,7 +1,6 @@
 [Unit]
 Description=Bind mount writable /var/lib/pulse
 DefaultDependencies=false
-Before=local-fs.target
 ConditionPathExists=/systemrw/var/lib/pulse
 RequiresMountsFor=/systemrw/var/lib /var/lib
 ConditionPathIsReadWrite=/systemrw/var/lib
