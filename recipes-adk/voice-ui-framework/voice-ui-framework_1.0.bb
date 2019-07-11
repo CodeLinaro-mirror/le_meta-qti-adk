@@ -65,6 +65,8 @@ EXTRA_OECMAKE = " \
 EXTRA_OECMAKE += "-DGSTREAMER_MEDIA_PLAYER=ON \
  -DSYSROOT_DIR=${PKG_CONFIG_SYSROOT_DIR}"
 
+EXTRA_OECMAKE +="${@bb.utils.contains('MACHINE_ARCH', 'qcs405_som1', '-SFLAG_64_BIT=1 ', '-DFLAG_32_BIT=1 ', d)}"
+
 python __anonymous() {
 	ws = d.getVar('WORKSPACE', True)
 	rd = d.getVar('EXTRA_OECMAKE', True)
@@ -80,6 +82,30 @@ python __anonymous() {
 			d.setVar('EXTRA_OECMAKE', rd + " -DBUILD_AVS_WWE=0" )
 	else:
 		d.setVar('EXTRA_OECMAKE', rd + " -DBUILD_AVS_WWE=0" )
+
+	# Include DSPC FLAG only if DSPC lib and headers are present (headers and lib must be obtained from DSPC)
+	lib_path_dspc = ws + '/vendor/qcom/opensource/adk-voice-ui-framework/VoiceUIFramework/AudioRecorder/lib/dspc/'
+	dspc_lib_exist = os.path.isfile(lib_path_dspc+'AWELib.so') and os.path.isfile(lib_path_dspc+'UtilLib.a')
+
+	header_path_dspc = ws + '/vendor/qcom/opensource/adk-voice-ui-framework/VoiceUIFramework/AudioRecorder/include/AudioRecorder/DSPC/'
+	dspc_headers = ["TcpIO2.h", "awelib.h", "basehelpers.h","utiltypes.h"]
+	dspc_headers_exist = True
+	for hfile in dspc_headers:
+		hpath = header_path_dspc + hfile
+		if os.path.isfile(hpath):
+			continue
+		else:
+			dspc_headers_exist = False
+			break
+
+	if dspc_lib_exist and dspc_headers_exist:
+		# Include SENSORY FLAG only if SENSORY lib is present (lib must be obtained from SENSORY)
+		lib_path_sensory = ws + '/vendor/qcom/opensource/adk-voice-ui-framework/VoiceUIFramework/Wakeword/lib/sensory/libsnsr.a'
+		header_path_sensory = ws + '/vendor/qcom/opensource/adk-voice-ui-framework/VoiceUIFramework/Wakeword/include/Wakeword/Sensory/snsr.h'
+
+		if os.path.isfile(lib_path_sensory) and os.path.isfile(header_path_sensory):
+			rd = d.getVar('EXTRA_OECMAKE', True)
+			d.setVar('EXTRA_OECMAKE', rd + " -DBUILD_DSPC_CLIENT=1 -DBUILD_SENSORY_CLIENT=1" )
 }
 
 #Allow packaging unversioned libraries 
@@ -118,6 +144,19 @@ do_install_append() {
 		    install -m 0644 ${WORKDIR}/sdk_setup/full/avs/voice_prompts/Alexa_*.mp3 ${D}${datadir}/sounds/vipertooth
 		    install -m 0644 ${WORKDIR}/sdk_setup/full/avs/sm3_gmm_0703_cnn_jan08_Alexa.uim ${D}${userfsdatadir}/voice-ui-framework
 		fi
+    fi
+
+	#If present copy DSPC libs to lib output dir
+	if ${@bb.utils.contains('EXTRA_OECMAKE', '-DBUILD_DSPC_CLIENT=1', 'true', 'false', d)}; then
+        install -m 0644 ${WORKSPACE}/vendor/qcom/opensource/adk-voice-ui-framework/VoiceUIFramework/AudioRecorder/lib/dspc/AWELib.so ${D}/${libdir}
+		install -m 0644 ${WORKSPACE}/vendor/qcom/opensource/adk-voice-ui-framework/VoiceUIFramework/AudioRecorder/lib/dspc/UtilLib.a ${D}/${libdir}
+		install -m 0644 ${WORKDIR}/sdk_setup/3Party/dspc/qc-dspc-engine.awb ${D}${userfsdatadir}/voice-ui-framework
+    fi
+
+	#If present copy Sensory libs to lib output dir
+	if ${@bb.utils.contains('EXTRA_OECMAKE', '-DBUILD_SENSORY_CLIENT=1', 'true', 'false', d)}; then
+        install -m 0644 ${WORKSPACE}/vendor/qcom/opensource/adk-voice-ui-framework/VoiceUIFramework/Wakeword/lib/sensory/libsnsr.a ${D}/${libdir}/
+		install -m 0644 ${WORKDIR}/sdk_setup/3Party/sensory/thfft_alexa_enus_THF6.0_1mbi.snsr ${D}${userfsdatadir}/voice-ui-framework
     fi
 }
 
