@@ -2,7 +2,7 @@ SUMMARY = "ADK software managers project"
 SECTION = "base"
 LICENSE = "BSD-3-Clause"
 LIC_FILES_CHKSUM = "file://${COREBASE}/meta/files/common-licenses/${LICENSE};md5=550794465ba0ec5312d6919e203a55f9"
-DEPENDS = "adk-utils adk-config adk-ipc data dsutils qmi qmi-framework libnl pulseaudio adk-mediaplayer-lib pa-qti-effect sqlite3-native gtest pa-qti-loopback boost"
+DEPENDS = "adk-utils adk-config adk-ipc data dsutils qmi qmi-framework libnl pulseaudio adk-mediaplayer-lib pa-qti-effect sqlite3-native gtest pa-qti-loopback boost libsystemdq"
 # The following dependencies are to fix the compilation when using the prebuilt
 # version of "data" (missing header, missing libraries), likely caused by a bug
 # in the way tasks dependencies are computed by bitbake when using a prebuilt
@@ -45,6 +45,8 @@ CONNECTIVITY_MANAGER_CONFIG_CONNECTIVITY_WIFI_DB ??= "/data/adk.connectivity.wif
 CONNECTIVITY_MANAGER_CONFIG_CONNECTIVITY_BT_DB ??= "/data/adk.connectivity.bt.db"
 CONNECTIVITY_MANAGER_CONFIG_CONNECTIVITY_ZIGBEE_DB ??= "/data/adk.connectivity.zigbee.db" 
 CONNECTIVITY_MANAGER_CONFIG_CONNECTIVITY_COEX_DB ??= "/data/adk.connectivity.coex.db"
+CONNECTIVITY_MANAGER_CONFIG_CONNECTIVITY_ETHERNET_DB ??= "/data/adk.connectivity.ethernet.db"
+
 
 # This number is taken from sysexits for EX_CONFIG
 RESTART_PREVENT_EXIT_CODE ??= "78"
@@ -65,6 +67,7 @@ EXTRA_OECMAKE = " \
                  -DCONFIG_CONNECTIVITY_STATES_DB="${CONNECTIVITY_MANAGER_CONFIG_CONNECTIVITY_STATES_DB}" \
                  -DCONFIG_CONNECTIVITY_ZIGBEE_DB="${CONNECTIVITY_MANAGER_CONFIG_CONNECTIVITY_ZIGBEE_DB}" \
                  -DCONFIG_CONNECTIVITY_COEX_DB="${CONNECTIVITY_MANAGER_CONFIG_CONNECTIVITY_COEX_DB}" \
+                 -DCONFIG_CONNECTIVITY_ETHERNET_DB="${CONNECTIVITY_MANAGER_CONFIG_CONNECTIVITY_ETHERNET_DB}" \
                  -DCONFIG_DEVICE_DB="${CONNECTIVITY_MANAGER_CONFIG_DEVICE_DB}" \
                  -DCONFIG_LED_DB="${LED_MANAGER_CONFIG_LED_DB}" \
                  -DWITH_CONNECTIVITY_MANAGER=ON \

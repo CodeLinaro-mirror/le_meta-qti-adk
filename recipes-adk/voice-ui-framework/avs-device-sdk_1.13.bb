@@ -9,10 +9,11 @@ LIC_FILES_CHKSUM = "file://LICENSE.txt;md5=d92e60ee98664c54f68aa515a6169708\
 
 SRC_URI = "https://github.com/alexa/avs-device-sdk/archive/v${PV}.tar.gz \
 		   file://0001-Adding-QTI-MakefileInstallLibs-change.patch \
-		   file://0002_Volume_Relatedchange.patch"
+		   file://0002_Volume_Relatedchange.patch \
+		   file://0003-DoNotDisturb_namespace_fix.patch"
 
-SRC_URI[md5sum] = "2d5c521e0fb5f0c68e80d666dca44347"
-SRC_URI[sha256sum] = "b7af4eaea143ce8aaabbfe626b14380eb8e9c7f2f3dd108faa44be973168418e"
+SRC_URI[md5sum] = "e6d559b87dac64c4426ae0046f4b90cd"
+SRC_URI[sha256sum] = "cc103422471d1b436f15081c52960540f11d3278409495e7b2d2ffd44bff10a2"
 
 inherit cmake
 
