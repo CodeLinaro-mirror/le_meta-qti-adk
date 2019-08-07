@@ -50,7 +50,7 @@ diff --git a/resource/csdk/connectivity/src/camessagehandler.c b/resource/csdk/c
 index aae34588d..963b92be6 100644
 --- a/resource/csdk/connectivity/src/camessagehandler.c
 +++ b/resource/csdk/connectivity/src/camessagehandler.c
-@@ -851,6 +851,61 @@ exit:
+@@ -851,6 +851,63 @@ exit:
      OIC_TRACE_END();
  }
 
@@ -71,7 +71,9 @@ index aae34588d..963b92be6 100644
 +            break;
 +        }
 +        while (1) {
++            oc_mutex_lock(g_receiveThread.threadMutex);
 +            u_queue_message_t *item = u_queue_get_element(g_receiveThread.dataQueue);
++            oc_mutex_unlock(g_receiveThread.threadMutex);
 +            if (NULL == item || NULL == item->msg)
 +            {
 +                break;
