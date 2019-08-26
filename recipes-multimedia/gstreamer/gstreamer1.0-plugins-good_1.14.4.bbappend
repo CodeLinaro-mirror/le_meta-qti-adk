@@ -14,5 +14,5 @@ SRC_URI_append = " \
   file://0001-add-support-to-set-prebuf-in-properties.patch \
 "
 
-SRC_URI[pulsesink-null-caps.md5] = "50754b55ad6d8bf1b293227ecfbb2b55"
-SRC_URI[pulsesink-null-caps.sha256sum] = "d790a16ba904bd3c2053157de7837441e5634d6f301bbf6250b7e570ec52f179"
+SRC_URI[pulsesink-null-caps.md5] = "604b77ff707b0c36591b9955d868080f"
+SRC_URI[pulsesink-null-caps.sha256sum] = "cbfad69cabe87816c6e1de153654a785a5a6b42e61f98a11e26de125f4cf2552"
