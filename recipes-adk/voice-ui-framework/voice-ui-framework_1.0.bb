@@ -2,7 +2,7 @@ DESCRIPTION = "QTI Voice UI Framework"
 LICENSE = "BSD-3-Clause"
 LIC_FILES_CHKSUM = "file://${COREBASE}/meta/files/common-licenses/${LICENSE};md5=550794465ba0ec5312d6919e203a55f9"
 
-PR = "r23"
+PR = "r24"
 WORKSPACE_VUIFWORKDIR = "adk-voice-ui-framework"
 
 FILESPATH_prepend = "${WORKSPACE}/vendor/qcom/opensource:"
@@ -65,6 +65,16 @@ EXTRA_OECMAKE = " \
 EXTRA_OECMAKE += "-DGSTREAMER_MEDIA_PLAYER=ON \
  -DSYSROOT_DIR=${PKG_CONFIG_SYSROOT_DIR}"
 
+python __anonymous() {
+	ws = d.getVar('WORKSPACE', True)
+ 	# Include AVS_WWE FLAG only if AVS WWE lib and .h fle is present (lib must be obtained from Amazon)
+	header_path_avs_wwe = ws + '/vendor/qcom/opensource/adk-voice-ui-framework/VoiceUIFramework/Wakeword/include/Wakeword/AVS_WWE/pryon_lite.h'
+	if os.path.isfile(header_path_avs_wwe):
+		lib_path_avs_wwe = ws + '/vendor/qcom/opensource/adk-voice-ui-framework/VoiceUIFramework/Wakeword/lib/avs/libpryon_lite.so.1.13'
+		if os.path.isfile(lib_path_avs_wwe):
+			rd = d.getVar('EXTRA_OECMAKE', True)
+			d.setVar('EXTRA_OECMAKE', rd + " -DBUILD_AVS_WWE=1" )
+}
 
 #Allow packaging unversioned libraries 
 #TODO: Version
@@ -88,8 +98,20 @@ do_install_append() {
     fi
     #AVS Setup Files
     if ${@bb.utils.contains('PACKAGECONFIG', 'avs', 'true', 'false', d)}; then
-        install -m 0644 ${WORKDIR}/sdk_setup/full/avs/sm3_gmm_0703_cnn_jan08_Alexa.uim ${D}${userfsdatadir}/voice-ui-framework
-        install -m 0644 ${WORKDIR}/sdk_setup/full/avs/voice_prompts/Alexa_*.mp3 ${D}${datadir}/sounds/vipertooth
+		#If present copy DSPC libs to lib output dir
+		if ${@bb.utils.contains('EXTRA_OECMAKE', '-DBUILD_AVS_WWE=1', 'true', 'false', d)}; then
+		    install -m 0644 ${WORKDIR}/sdk_setup/full/avs/alexa_gmm_VT_up40.uim ${D}${userfsdatadir}/voice-ui-framework
+		    install -m 0644 ${WORKDIR}/sdk_setup/full/avs/voice_prompts/Alexa_*.mp3 ${D}${datadir}/sounds/vipertooth
+ 		    install -m 0644 ${WORKDIR}/sdk_setup/full/avs/sm3_gmm_0703_cnn_jan08_Alexa.uim ${D}${userfsdatadir}/voice-ui-framework
+		    install -m 0644 ${WORKDIR}/adk-voice-ui-framework/VoiceUIFramework/Wakeword/lib/avs/libpryon_lite.so.1.13 ${D}/${libdir}
+		    #install -m 0644 ${WORKDIR}/adk-voice-ui-framework/VoiceUIFramework/Wakeword/lib/avs/libpryon_lite.so ${D}/${libdir}
+		    #install -m 0644 ${WORKDIR}/sdk_setup/full/avs/WWE/D.en-US.alexa.bin ${D}${userfsdatadir}/voice-ui-framework
+		fi
+		if ${@bb.utils.contains('EXTRA_OECMAKE', '-DBUILD_AVS_WWE=0', 'true', 'false', d)}; then
+		    install -m 0644 ${WORKDIR}/sdk_setup/full/avs/alexa_gmm_VT_up40.uim ${D}${userfsdatadir}/voice-ui-framework
+		    install -m 0644 ${WORKDIR}/sdk_setup/full/avs/voice_prompts/Alexa_*.mp3 ${D}${datadir}/sounds/vipertooth
+		    install -m 0644 ${WORKDIR}/sdk_setup/full/avs/sm3_gmm_0703_cnn_jan08_Alexa.uim ${D}${userfsdatadir}/voice-ui-framework
+		fi
     fi
 }
 
@@ -101,6 +123,7 @@ FILES_${PN} += " \
     ${systemd_system_unitdir} \
     ${userfsdatadir} \
     ${datadir} \
+    ${libdir} \
     "
 
 SYSTEMD_SERVICE_${PN} = "voiceUI.service"
