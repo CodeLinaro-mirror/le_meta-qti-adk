@@ -1,14 +1,12 @@
 [Unit]
 Description=VoiceUI App Service
 Requires=audio-manager.service pulseaudio.service
-After=audio-manager.service pulseaudio.service
+After=audio-manager.service pulseaudio.service alm.service
 
 [Service]
 Restart=on-failure
 RestartSec=10
 EnvironmentFile=/tmp/dbus-session
-# Allow some delay to ensure Pulseaudio initialization is complete
-ExecStartPre=/bin/sleep 20
 ExecStart=/usr/bin/VoiceUISampleApp
 
 [Install]

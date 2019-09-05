@@ -6,7 +6,8 @@ After=dbus-launch.service pulseaudio.service
 After=data.mount
 
 [Service]
-Type=simple
+Type=notify
+NotifyAccess=Main
 Restart=always
 RestartPreventExitStatus=@RESTART_PREVENT@
 RestartSec=@RESTART_DELAY@
