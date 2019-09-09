@@ -1,0 +1,129 @@
+#!/bin/sh
+
+PULSE_FILE=/data/pulseaudio_static_graph.pa
+PULSE_TMP=/tmp/pulseaudio_static_graph.pa
+ADK_CONFIG=/data/adk.audiomanager.db
+
+DEFAULT_IN_STEREO="front-left,front-right"
+DEFAULT_CHANNEL_COUNT=2
+
+zone_count="$(adkcfg -f $ADK_CONFIG read audio.manager.zones_cnt 2>/dev/null)"
+
+cnt=1
+user_channel_list=$DEFAULT_IN_STEREO
+profile_channel_list=$DEFAULT_IN_STEREO
+intra_i2s_channel_list=$DEFAULT_IN_STEREO
+profile_ch_cnt=$DEFAULT_CHANNEL_COUNT
+user_ch_cnt=$DEFAULT_CHANNEL_COUNT
+zone_available="#"
+splitter_music_slaves="offload0,bt_proxy_remap"
+downmix_master="downmix_proxy"
+stereo_downmix_slaves="bt_proxy_remap,downmix_remap"
+
+while [ $cnt -le "$zone_count" ]; do
+
+	zone_available=""
+	splitter_music_slaves="user_config_remap,stereo_downmix"
+
+	#IntraI2SZone Channel count and list
+	intra_i2s="$(adkcfg -f $ADK_CONFIG read audio.manager.zone$cnt.intra_i2s 2>/dev/null)"
+
+	if [ "$intra_i2s" -eq 1 ]
+	then
+		downmix_master="offload0-downmix"
+		intra_i2s_ch_cnt="$(adkcfg -f $ADK_CONFIG read audio.manager.zone$cnt.intra_i2s_ch_cnt 2>/dev/null)"
+		if [ "$intra_i2s_ch_cnt" -ne 0 ]
+		then
+			intra_i2s_channel_list=""
+			map_id=$((intra_i2s_ch_cnt-2))
+			while [ $map_id -lt $intra_i2s_ch_cnt ];do
+				channel="$(adkcfg -f $ADK_CONFIG read audio.manager.zone$cnt.intra_i2s_ch_list.$map_id.intra_i2s_ch_label 2>/dev/null)"
+
+				if [ -z "$intra_i2s_channel_list" ]
+				then
+					intra_i2s_channel_list=$channel
+				else
+					intra_i2s_channel_list=$intra_i2s_channel_list,$channel
+				fi
+				map_id=$((map_id+1))
+			done
+		fi
+	fi
+
+	#Profile Config Channel count and list
+	active_profile="$(adkcfg -f $ADK_CONFIG read  audio.manager.zone$cnt.active_profile_id 2>/dev/null)"
+
+	profile_ch_cnt="$(adkcfg -f $ADK_CONFIG read  "audio.manager.zone$cnt.profile_$active_profile.ch_cnt" 2>/dev/null)"
+
+	if [ "$profile_ch_cnt" -eq 0 ]
+	then
+		profile_ch_cnt=$DEFAULT_CHANNEL_COUNT
+		break
+	fi
+
+	map_id=0
+	while [ $map_id -lt "$profile_ch_cnt" ];do
+		channel="$(adkcfg -f $ADK_CONFIG read "audio.manager.zone$cnt.profile_$active_profile.ch_list.$map_id.ch_label" 2>/dev/null)"
+
+		if [ $map_id -eq 0 ]
+		then
+			profile_channel_list=$channel
+		else
+			profile_channel_list=$profile_channel_list,$channel
+		fi
+
+		map_id=$((map_id+1))
+
+	done
+
+	#User Config Channel count and list
+	active_user="$(adkcfg -f $ADK_CONFIG read "audio.manager.zone$cnt.profile$active_profile.active_user_config_id" 2>/dev/null)"
+
+	if [ "$active_user" -eq 0 ]
+	then
+		user_ch_cnt=$profile_ch_cnt
+		user_channel_list=$profile_channel_list
+	else
+		user_ch_cnt="$(adkcfg -f $ADK_CONFIG read "audio.manager.zone$cnt.profile$active_profile.user_config_$active_user.ch_cnt" 2>/dev/null)"
+
+		if [ "$user_ch_cnt" -eq 0 ]
+		then
+			user_ch_cnt=$DEFAULT_CHANNEL_COUNT
+			break
+		fi
+
+		map_id=0
+		while [ $map_id -lt $user_ch_cnt ];do
+			channel="$(adkcfg -f $ADK_CONFIG read "audio.manager.zone$cnt.profile$active_profile.user_config_$active_user.ch_list.$map_id.ch_label" 2>/dev/null)"
+
+			if [ $map_id -eq 0 ]
+			then
+				user_channel_list=$channel
+			else
+				user_channel_list=$user_channel_list,$channel
+			fi
+			map_id=$((map_id+1))
+		done
+	fi
+
+	cnt=$((cnt+1))
+
+done
+
+cat <<EOF >"$PULSE_TMP"
+load-module module-null-sink sink_name=bt_proxy
+${zone_available}load-module module-null-sink sink_name=downmix_proxy channels=2 channel_map=front-left,front-right
+${zone_available}load-module module-remap-sink sink_name=downmix_remap remix=no channels=2 master=$downmix_master master_channel_map=$intra_i2s_channel_list channel_map=front-left,front-right
+load-module module-remap-sink sink_name=bt_proxy_remap remix=no channels=2 master=bt_proxy master_channel_map=front-left,front-right channel_map=front-left,front-right
+${zone_available}load-module module-combine-sink sink_name=stereo_downmix channels=2 channel_map=front-left,front-right slaves=$stereo_downmix_slaves
+${zone_available}load-module module-remap-sink sink_name=user_config_remap remix=no channels=$user_ch_cnt channel_map=$user_channel_list master=offload0 master_channel_map=$user_channel_list
+load-module module-combine-sink sink_name=splitter_music slaves=$splitter_music_slaves channels=$profile_ch_cnt channel_map=$profile_channel_list
+set-default-sink splitter_music
+EOF
+
+if ! cmp "$PULSE_TMP" "$PULSE_FILE" >/dev/null 2>&1; then
+        mv -f "$PULSE_TMP" "$PULSE_FILE"
+else
+        rm -f "$PULSE_TMP"
+        echo "Configuration unchanged"
+fi

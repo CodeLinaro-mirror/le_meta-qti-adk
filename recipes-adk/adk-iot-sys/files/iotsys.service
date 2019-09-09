@@ -1,7 +1,7 @@
 [Unit]
 Description=IoTSys application
-Requires=dbus-launch.service
-After=dbus-launch.service
+Requires=dbus-launch.service connectivity-manager.service
+After=dbus-launch.service connectivity-manager.service
 
 [Service]
 Restart=on-failure

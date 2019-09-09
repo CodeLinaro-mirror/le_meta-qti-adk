@@ -63,35 +63,12 @@ load-module module-suspend-on-idle
 ### Enable positioned event sounds
 load-module module-position-event-sounds
 
-### Load module bluetooth discover
-#load-module module-bluetooth-discover
-
-### Load module bluetooth policy
-#load-module module-bluetooth-policy loopback_latency=1800
-
-### Load module role exclusise for media.role=music
-#load-module module-role-exclusive exclusive_roles=music global=true
-
-### Load module role ducking
-#load-module module-role-ducking trigger_roles=cue,tone,alarm,voiceui/alarm/cue,voiceui/alarm/voice-ui-session ducking_roles=music/cue/tone/voiceui/cue,tone,alarm,voiceui global=true
-
-### Load module role cork
-#load-module module-role-cork trigger_roles=call,voice-ui-session cork_roles=music global=true
-
-### Load module role ignore
-#load-module module-role-ignore ignore_roles=tone active_roles=cue,alarm global=true
-
 ### Load module virtualx
 load-module module-virtualx-sink filter=virtualx
-### static sink graph for handling BT Sink devices
-load-module module-null-sink sink_name=bt_proxy
 
-### Required to create sink-input of bt_proxy
-load-module module-remap-sink sink_name=bt_proxy_remap remix=yes master=bt_proxy channels=2 master_channel_map=front-left,front-right channel_map=front-left,front-right
+### sink graph for handling various user configs
+.ifexists /data/pa_system_append.pa
+.include /data/pa_system_append.pa
+.endif
 
-### Create splitter_music connected to offload0 and bt_proxy_remap
-load-module module-combine-sink slaves=offload0,bt_proxy_remap sink_name=splitter_music
-
-### Make splitter_music default sink of pulseaudio
-set-default-sink splitter_music
 

@@ -48,3 +48,5 @@ do_configure() {
 BBCLASSEXTEND = "native"
 
 CLEANBROKEN = "1"
+PARALLEL_MAKE = ""
+

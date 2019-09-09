@@ -1,12 +1,13 @@
 [Unit]
 Description=ADK Audio manager
-Requires=dbus-launch.service
+Requires=dbus-launch.service pulseaudio.service
 ConditionPathExists=@CONFIG_AUDIO_DB@
 After=dbus-launch.service pulseaudio.service
 After=data.mount
 
 [Service]
-Type=simple
+Type=notify
+NotifyAccess=Main
 Restart=always
 RestartPreventExitStatus=@RESTART_PREVENT@
 RestartSec=@RESTART_DELAY@
