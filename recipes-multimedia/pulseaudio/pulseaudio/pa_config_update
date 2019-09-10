@@ -20,6 +20,8 @@ splitter_music_slaves="offload0,bt_proxy_remap"
 downmix_master="downmix_proxy"
 stereo_downmix_slaves="bt_proxy_remap,downmix_remap"
 
+compressed_enabled="$(adkcfg -f /data/adk.mediaplayer.db read mediaplayer.compressed_offload 2>/dev/null)"
+
 while [ $cnt -le "$zone_count" ]; do
 
 	zone_available=""
@@ -109,6 +111,11 @@ while [ $cnt -le "$zone_count" ]; do
 	cnt=$((cnt+1))
 
 done
+
+if [ "${compressed_enabled:-0}" -eq 1 ]
+then
+        zone_available="#"
+fi
 
 cat <<EOF >"$PULSE_TMP"
 load-module module-null-sink sink_name=bt_proxy
