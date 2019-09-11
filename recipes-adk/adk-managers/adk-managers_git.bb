@@ -74,6 +74,7 @@ EXTRA_OECMAKE = " \
                  -DWITH_CONNECTIVITY_MANAGER_BT_CONTROL=${CONNECTIVITY_MANAGER_BT_CONTROL_ENABLED} \
                  -DWITH_CONNECTIVITY_MANAGER_ZIGBEE_CONTROL=${CONNECTIVITY_MANAGER_ENABLE_ZIGBEE_CONTROL} \
                  -DWITH_TESTS=OFF \
+                 ${@bb.utils.contains('BASEMACHINE', 'qcs40x', '-DBASEMACHINE=${BASEMACHINE}', '', d)} \
                 "
 TARGET_CPPFLAGS += " \
                     -I${STAGING_INCDIR}/dsutils \
