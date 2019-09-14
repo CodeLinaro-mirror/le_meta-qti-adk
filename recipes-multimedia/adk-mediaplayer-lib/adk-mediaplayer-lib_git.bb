@@ -2,22 +2,22 @@ DESCRIPTION = "MediaPlayer Library"
 DEPENDS = "gstreamer1.0 \
            gstreamer1.0-plugins-base \
            glib-2.0 \
-           systemd \
+           libsystemdq \
            adk-config \
-           configdb"
+           configdb \
+           gtest"
 LICENSE = "BSD-3-Clause"
 LIC_FILES_CHKSUM = "file://${COREBASE}/meta/files/common-licenses/${LICENSE};md5=550794465ba0ec5312d6919e203a55f9"
 
 FILESPATH = "${WORKSPACE}/vendor/qcom/opensource:"
 
-SRC_URI = "file://${BPN} \
-        git://source.codeaurora.org/quic/lc/external/github.com/google/googletest;nobranch=1;tag=release-1.8.0;destsuffix=${BPN}/gtest"
+SRC_URI = "file://${BPN}"
 
 S = "${WORKDIR}/${BPN}"
 EXTRA_OECMAKE = " \
-                 -DGTEST_DIR="${S}/gtest" \
                  -DDATA_DIR="/usr/share/${BPN}/media" \
                  -DCONFIG_MEDIAPLAYER_DB="/data/adk.mediaplayer.db" \
+                 ${@bb.utils.contains('BASEMACHINE', 'qcs40x', '-DBASEMACHINE=${BASEMACHINE}', '', d)} \
                 "
 
 inherit cmake pkgconfig
@@ -47,7 +47,7 @@ FILES_${PN}-cli = "\
 
 RDEPENDS_${PN} = "gstreamer1.0-plugins-base-playback \
                   gstreamer1.0-plugins-base-app \
-                  libsystemd"
+                  libsystemdq"
 RDEPENDS_${PN}-tests = "${PN}-data"
 
 PACKAGES = "${PN} ${PN}-dbg ${PN}-dev ${PN}-tests ${PN}-data ${PN}-cli"
