@@ -7,8 +7,6 @@ ADK_CONFIG=/data/adk.audiomanager.db
 DEFAULT_IN_STEREO="front-left,front-right"
 DEFAULT_CHANNEL_COUNT=2
 
-zone_count="$(adkcfg -f $ADK_CONFIG read audio.manager.zones_cnt 2>/dev/null)"
-
 cnt=1
 user_channel_list=$DEFAULT_IN_STEREO
 profile_channel_list=$DEFAULT_IN_STEREO
@@ -16,16 +14,44 @@ intra_i2s_channel_list=$DEFAULT_IN_STEREO
 profile_ch_cnt=$DEFAULT_CHANNEL_COUNT
 user_ch_cnt=$DEFAULT_CHANNEL_COUNT
 zone_available="#"
-splitter_music_slaves="offload0,bt_proxy_remap"
+enable_default_sink=""
+splitter_music_params="slaves=user_config_remap,bt_proxy_remap"
+user_config_remap_params="master=offload-low-latency"
 downmix_master="downmix_proxy"
 stereo_downmix_slaves="bt_proxy_remap,downmix_remap"
 
 compressed_enabled="$(adkcfg -f /data/adk.mediaplayer.db read mediaplayer.compressed_offload 2>/dev/null)"
 
+if [ "${compressed_enabled:-0}" -eq 1 ]
+then
+	#compressed offload is enabled, thus disable zone configuration
+	zone_count=0
+	enable_default_sink="#"
+else
+
+	#By default, latency level is set as "Low Latency"
+	latency_level="$(adkcfg -f $ADK_CONFIG read audio.manager.latency_level 2>/dev/null)"
+	if [ "$latency_level" = "Normal" ]
+	then
+		#Latency level is set to normal
+		user_config_remap_params="master=offload0"
+	fi
+
+	#By default, zone configuration is disabled
+	zone_cfg_enabled="$(adkcfg -f $ADK_CONFIG read audio.manager.enable_zones_cfg 2>/dev/null)"
+	if [ "${zone_cfg_enabled:-0}" -eq 1 ]
+	then
+		zone_count="$(adkcfg -f $ADK_CONFIG read audio.manager.zones_cnt 2>/dev/null)"
+	else
+		#Zone configuration is explicitly disabled.
+		zone_count=0
+	fi
+fi
+
 while [ $cnt -le "$zone_count" ]; do
 
 	zone_available=""
-	splitter_music_slaves="user_config_remap,stereo_downmix"
+	splitter_music_params="slaves=user_config_remap,stereo_downmix"
 
 	#IntraI2SZone Channel count and list
 	intra_i2s="$(adkcfg -f $ADK_CONFIG read audio.manager.zone$cnt.intra_i2s 2>/dev/null)"
@@ -112,20 +138,21 @@ while [ $cnt -le "$zone_count" ]; do
 
 done
 
-if [ "${compressed_enabled:-0}" -eq 1 ]
+if [ "$zone_count" -ne 0 ]
 then
-        zone_available="#"
+	user_config_remap_params="$user_config_remap_params remix=no channels=$user_ch_cnt channel_map=$user_channel_list master_channel_map=$user_channel_list"
+	splitter_music_params="$splitter_music_params channels=$profile_ch_cnt channel_map=$profile_channel_list"
 fi
 
 cat <<EOF >"$PULSE_TMP"
-load-module module-null-sink sink_name=bt_proxy
+${enable_default_sink}load-module module-null-sink sink_name=bt_proxy
 ${zone_available}load-module module-null-sink sink_name=downmix_proxy channels=2 channel_map=front-left,front-right
 ${zone_available}load-module module-remap-sink sink_name=downmix_remap remix=no channels=2 master=$downmix_master master_channel_map=$intra_i2s_channel_list channel_map=front-left,front-right
-load-module module-remap-sink sink_name=bt_proxy_remap remix=no channels=2 master=bt_proxy master_channel_map=front-left,front-right channel_map=front-left,front-right
+${enable_default_sink}load-module module-remap-sink sink_name=bt_proxy_remap remix=no channels=2 master=bt_proxy master_channel_map=front-left,front-right channel_map=front-left,front-right
 ${zone_available}load-module module-combine-sink sink_name=stereo_downmix channels=2 channel_map=front-left,front-right slaves=$stereo_downmix_slaves
-${zone_available}load-module module-remap-sink sink_name=user_config_remap remix=no channels=$user_ch_cnt channel_map=$user_channel_list master=offload0 master_channel_map=$user_channel_list
-load-module module-combine-sink sink_name=splitter_music slaves=$splitter_music_slaves channels=$profile_ch_cnt channel_map=$profile_channel_list
-set-default-sink splitter_music
+${enable_default_sink}load-module module-remap-sink sink_name=user_config_remap $user_config_remap_params
+${enable_default_sink}load-module module-combine-sink sink_name=splitter_music $splitter_music_params
+${enable_default_sink}set-default-sink splitter_music
 EOF
 
 if ! cmp "$PULSE_TMP" "$PULSE_FILE" >/dev/null 2>&1; then
