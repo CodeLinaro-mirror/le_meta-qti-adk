@@ -67,13 +67,19 @@ EXTRA_OECMAKE += "-DGSTREAMER_MEDIA_PLAYER=ON \
 
 python __anonymous() {
 	ws = d.getVar('WORKSPACE', True)
+	rd = d.getVar('EXTRA_OECMAKE', True)
+
  	# Include AVS_WWE FLAG only if AVS WWE lib and .h fle is present (lib must be obtained from Amazon)
 	header_path_avs_wwe = ws + '/vendor/qcom/opensource/adk-voice-ui-framework/VoiceUIFramework/Wakeword/include/Wakeword/AVS_WWE/pryon_lite.h'
+
 	if os.path.isfile(header_path_avs_wwe):
 		lib_path_avs_wwe = ws + '/vendor/qcom/opensource/adk-voice-ui-framework/VoiceUIFramework/Wakeword/lib/avs/libpryon_lite.so.1.13'
 		if os.path.isfile(lib_path_avs_wwe):
-			rd = d.getVar('EXTRA_OECMAKE', True)
 			d.setVar('EXTRA_OECMAKE', rd + " -DBUILD_AVS_WWE=1" )
+		else:
+			d.setVar('EXTRA_OECMAKE', rd + " -DBUILD_AVS_WWE=0" )
+	else:
+		d.setVar('EXTRA_OECMAKE', rd + " -DBUILD_AVS_WWE=0" )
 }
 
 #Allow packaging unversioned libraries 
