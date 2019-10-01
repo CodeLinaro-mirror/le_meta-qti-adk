@@ -9,5 +9,6 @@ SRC_URI = "file://adk-utils/"
 S = "${WORKDIR}/adk-utils"
 
 ALLOW_EMPTY_${PN} = "1"
+EXTRA_OECMAKE ="-DADK_LOG_BACKEND_DEFAULT_STDERR=OFF -DADK_LOG_BACKEND_DEFAULT_SYSLOG=ON -DADK_LOG_LEVEL=ERROR"
 
 inherit cmake pkgconfig
