@@ -1,0 +1,8 @@
+[Unit]
+Description=monitor time sync state to start voiceUI
+
+[Path]
+PathExists=/tmp/notify-networktime-sync
+
+[Install]
+WantedBy=multi-user.target

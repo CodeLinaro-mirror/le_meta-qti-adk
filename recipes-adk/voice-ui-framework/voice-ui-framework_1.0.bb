@@ -10,6 +10,7 @@ FILESPATH_prepend = "${WORKSPACE}/vendor/qcom/opensource:"
 SRC_URI = "\
             file://${WORKSPACE_VUIFWORKDIR} \
             file://voiceUI.service \
+            file://voiceUI.path \
             file://sdk_setup \
             file://schema/voiceui-schema-db.txt \
           "
@@ -118,6 +119,7 @@ do_install_append() {
 
     install -d ${D}${systemd_system_unitdir}
     install -m 0644 ${WORKDIR}/voiceUI.service -D ${D}${systemd_system_unitdir}
+    install -m 0644 ${WORKDIR}/voiceUI.path -D ${D}${systemd_system_unitdir}
 
     install -d ${D}${userfsdatadir}/voice-ui-framework
     install -d ${D}${datadir}/sounds/vipertooth
@@ -171,6 +173,6 @@ FILES_${PN} += " \
     ${libdir} \
     "
 
-SYSTEMD_SERVICE_${PN} = "voiceUI.service"
+SYSTEMD_SERVICE_${PN} = "voiceUI.service voiceUI.path"
 
 #PACKAGES =+ "${PN}-tests"
