@@ -1,0 +1,151 @@
+From eed411434540b7cb098054ea60555c9f45b40ece Mon Sep 17 00:00:00 2001
+From: Arindam Biswas <arinbisw@codeaurora.org>
+Date: Wed, 20 Nov 2019 12:40:02 +0530
+Subject: [PATCH] Adding dsd stream native playback support in gst pulse
+
+---
+ ext/pulse/pulsedirectsink.c |  2 +-
+ ext/pulse/pulsedirectsrc.c  |  9 +++++++++
+ ext/pulse/pulseutil.c       | 36 +++++++++++++++++++++++++++---------
+ 3 files changed, 37 insertions(+), 10 deletions(-)
+
+diff --git a/ext/pulse/pulsedirectsink.c b/ext/pulse/pulsedirectsink.c
+index 6d0c902..545ef99 100644
+--- a/ext/pulse/pulsedirectsink.c
++++ b/ext/pulse/pulsedirectsink.c
+@@ -1054,7 +1054,7 @@ gst_pulsedirectsink_parse_caps (GstAudioRingBufferSpec * spec, GstCaps * caps)
+       goto parse_error;
+     if (!gst_structure_get_int (structure, "channels", &channels))
+       goto parse_error;
+-    info.rate = rate * DSD_SAMPLE_RATE_MULTIER;
++    info.rate = rate;
+     info.channels = channels;
+    } else {
+     /* There should be no other format we support as of now */
+diff --git a/ext/pulse/pulsedirectsrc.c b/ext/pulse/pulsedirectsrc.c
+index 8cfd4ff..ba39494 100644
+--- a/ext/pulse/pulsedirectsrc.c
++++ b/ext/pulse/pulsedirectsrc.c
+@@ -1363,6 +1363,8 @@ gst_pulsedirectsrc_create_stream (GstPulseDirectSrc * pulsesrc,
+   GstAudioRingBufferSpec new_spec, *spec = NULL;
+   const gchar *name;
+   int i;
++  int dsdtype;
++  gchar * format1;
+
+   /* If we already have a stream (renegotiation), free it first */
+   if (pulsesrc->stream) {
+@@ -1402,6 +1404,11 @@ gst_pulsedirectsrc_create_stream (GstPulseDirectSrc * pulsesrc,
+     if (!gst_pulsedirectsrc_parse_caps (&new_spec, *caps))
+       goto invalid_caps;
+
++    if (pulsesrc->non_pcm) {
++      format1 = gst_structure_get_name (s);
++      if (g_str_equal (format1, "audio/x-dsd"))
++          gst_structure_get_int(s, "dsd-type", &dsdtype);
++    }
+     /* Keep the refcount of the caps at 1 to make them writable */
+     gst_caps_unref (new_spec.caps);
+
+@@ -1427,6 +1434,8 @@ gst_pulsedirectsrc_create_stream (GstPulseDirectSrc * pulsesrc,
+     pa_format_info_set_rate (formats[0], GST_AUDIO_INFO_RATE (&spec->info));
+     pa_format_info_set_channels (formats[0],
+         GST_AUDIO_INFO_CHANNELS (&spec->info));
++    if (g_str_equal (format1, "audio/x-dsd"))
++         pa_format_info_set_prop_int (formats[0], "dsd-type", dsdtype);
+   } else {
+     if (!gst_pulse_fill_sample_spec (spec, &pulsesrc->sample_spec))
+       goto invalid_spec;
+diff --git a/ext/pulse/pulseutil.c b/ext/pulse/pulseutil.c
+index 43369a5..e5490f6 100644
+--- a/ext/pulse/pulseutil.c
++++ b/ext/pulse/pulseutil.c
+@@ -24,6 +24,7 @@
+ #endif
+
+ #include <gst/audio/audio.h>
++#include <gst/audio/gstaudioringbuffer.h>
+
+ #include "pulseutil.h"
+
+@@ -219,16 +220,14 @@ gstaudioformat_to_pasampleformat (GstAudioFormat format,
+ gboolean
+ gst_pulse_fill_sample_spec (GstAudioRingBufferSpec * spec, pa_sample_spec * ss)
+ {
+-  if (spec->type == GST_AUDIO_RING_BUFFER_FORMAT_TYPE_RAW) {
+-    if (!gstaudioformat_to_pasampleformat (GST_AUDIO_INFO_FORMAT (&spec->info),
+-            &ss->format))
+-      return FALSE;
+-  } else if (spec->type == GST_AUDIO_RING_BUFFER_FORMAT_TYPE_MU_LAW) {
++  if (spec->type == GST_AUDIO_RING_BUFFER_FORMAT_TYPE_MU_LAW) {
+     ss->format = PA_SAMPLE_ULAW;
+   } else if (spec->type == GST_AUDIO_RING_BUFFER_FORMAT_TYPE_A_LAW) {
+     ss->format = PA_SAMPLE_ALAW;
+-  } else
+-    return FALSE;
++  } else {
++    if (!gstaudioformat_to_pasampleformat (GST_AUDIO_INFO_FORMAT (&spec->info), &ss->format))
++      return FALSE;
++  }
+
+   ss->channels = GST_AUDIO_INFO_CHANNELS (&spec->info);
+   ss->rate = GST_AUDIO_INFO_RATE (&spec->info);
+@@ -246,10 +245,20 @@ gst_pulse_fill_format_info (GstAudioRingBufferSpec * spec, pa_format_info ** f,
+   pa_format_info *format;
+   pa_sample_format_t sf = PA_SAMPLE_INVALID;
+   GstAudioInfo *ainfo = &spec->info;
++  GstStructure *structure;
++  GstCaps * caps;
+
+   format = pa_format_info_new ();
+   if(spec->type == GST_AUDIO_RING_BUFFER_FORMAT_TYPE_DSD) {
+      format->encoding = PA_ENCODING_DSD;
++     gint dsdtype, channels;
++     //gst_audio_ring_buffer_parse_caps (spec, caps);
++     structure = gst_caps_get_structure (spec->caps, 0);
++     if (gst_structure_get_int (structure, "dsd-type", &dsdtype))
++     {
++         pa_format_info_set_prop_int(format, "dsd-type", dsdtype);
++     }
++
+   } else if (spec->type == GST_AUDIO_RING_BUFFER_FORMAT_TYPE_MU_LAW) {
+     format->encoding = PA_ENCODING_PCM;
+     sf = PA_SAMPLE_ULAW;
+@@ -312,16 +321,16 @@ gst_pulse_fill_format_info (GstAudioRingBufferSpec * spec, pa_format_info ** f,
+     format->encoding = PA_ENCODING_AAC;
+     pa_format_info_set_prop_string (format, "stream-format", "raw");
+ #endif
+-  } else {
++  }else{
+     goto fail;
+   }
+
+   if (format->encoding == PA_ENCODING_PCM) {
+     pa_format_info_set_sample_format (format, sf);
+-    pa_format_info_set_channels (format, GST_AUDIO_INFO_CHANNELS (ainfo));
+   }
+
+   pa_format_info_set_rate (format, GST_AUDIO_INFO_RATE (ainfo));
++  pa_format_info_set_channels (format, GST_AUDIO_INFO_CHANNELS (ainfo));
+
+   if (!pa_format_info_valid (format))
+     goto fail;
+@@ -674,6 +683,15 @@ gst_pulse_format_info_to_caps (pa_format_info * format)
+       break;
+ #endif
+
++    case PA_ENCODING_DSD:
++      GST_WARNING ("Found a PA format with DSD");
++      ret = gst_caps_from_string (_PULSE_CAPS_DSD);
++      if (gst_pulse_format_info_int_prop_to_value (format, "dsd-type", &v))
++          gst_caps_set_value (ret, "dsd-type", &v);
++
++      g_value_unset (&v);
++      break;
++
+     default:
+       GST_WARNING ("Found a PA format that we don't support yet");
+       goto out;
+--
+1.9.1
+
