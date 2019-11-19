@@ -65,7 +65,7 @@ EXTRA_OECMAKE = " \
 EXTRA_OECMAKE += "-DGSTREAMER_MEDIA_PLAYER=ON \
  -DSYSROOT_DIR=${PKG_CONFIG_SYSROOT_DIR}"
 
-EXTRA_OECMAKE +="${@bb.utils.contains('MACHINE_ARCH', 'qcs405_som1', '-SFLAG_64_BIT=1 ', '-DFLAG_32_BIT=1 ', d)}"
+EXTRA_OECMAKE +="${@bb.utils.contains('MACHINE_ARCH', 'qcs405_som1', '-DFLAG_64_BIT=1 ', '-DFLAG_32_BIT=1 ', d)}"
 
 python __anonymous() {
 	ws = d.getVar('WORKSPACE', True)
