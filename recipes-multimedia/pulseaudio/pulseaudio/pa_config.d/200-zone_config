@@ -113,12 +113,13 @@ while [ $cnt -le "$zone_count" ]; do
 done
 
 # Create offload0-downmix-ttp sink
-create_extern_sink offload_dm "offload0-downmix"
+create_extern_sink offload_dm "offload0-downmix-ttp"
 
 # Create downmix_proxy
 create_sink downmix_proxy "module-null-sink"
 set_sink_param downmix_proxy "channels" "2"
 set_sink_param downmix_proxy "channel_map" "front-left,front-right"
+set_sink_param downmix_proxy "timestamp_mode" "true"
 
 # Create downmix_remap
 create_sink downmix_remap "module-remap-sink"
@@ -144,3 +145,7 @@ set_sink_param user_config_remap "master_channel_map" "$user_channel_list"
 # Update splitter_music config
 set_sink_param splitter_music "channels" "$profile_ch_cnt"
 set_sink_param splitter_music "channel_map" "$profile_channel_list"
+
+#update group_manager config
+set_sink_param group_manager "channels" "$profile_ch_cnt"
+set_sink_param group_manager "channel_map" "$profile_channel_list"
