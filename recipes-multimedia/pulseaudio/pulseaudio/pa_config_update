@@ -1,163 +1,412 @@
 #!/bin/sh
 
-PULSE_FILE=/data/pulseaudio_static_graph.pa
-PULSE_TMP=/tmp/pulseaudio_static_graph.pa
-ADK_CONFIG=/data/adk.audiomanager.db
+PULSE_FILE=/data/pa_system_append.pa
+PULSE_TMP=/tmp/pa_system_append.pa
 
-DEFAULT_IN_STEREO="front-left,front-right"
-DEFAULT_CHANNEL_COUNT=2
+#!/bin/sh
 
-cnt=1
-user_channel_list=$DEFAULT_IN_STEREO
-profile_channel_list=$DEFAULT_IN_STEREO
-intra_i2s_channel_list=$DEFAULT_IN_STEREO
-profile_ch_cnt=$DEFAULT_CHANNEL_COUNT
-user_ch_cnt=$DEFAULT_CHANNEL_COUNT
-zone_available="#"
-enable_default_sink=""
-splitter_music_params="slaves=user_config_remap,bt_proxy_remap"
-user_config_remap_params="master=offload-low-latency"
-downmix_master="downmix_proxy"
-stereo_downmix_slaves="bt_proxy_remap,downmix_remap"
+#set -x
+set -e
 
-compressed_enabled="$(adkcfg -f /data/adk.mediaplayer.db read mediaplayer.compressed_offload 2>/dev/null)"
+# - sid = sink ID. It must be a valid shell variable name (and this is
+#   the reason for using a sid instead of the sink name). "sinks",
+#   "default" and "done" are reserved sid (see below).
+# - pid = parameter ID. It must be a valid shell variable name (and this
+#   is the reason for using a pid instead of a parameter name). "name"
+#   and "children" are special pids (see below). "module", "params" and
+#   "auto" are reserved pids (see below)
+#
+# sid and pid are used to construct shell variables.
+#
+# Variables:
+# - pa_sinks: space separated list of all the sids (See note about
+#   leading and trailing spaces below)
+# - pa_default: sid of the default PA sink
+# - pa_done: if set (non-empty), it will skip the processing of the
+#   remaining helper scripts. Typically used when a mode is exclusive
+#   of all the others, e.g. compressed-offload mode doesn't allow the
+#   use of zones.
+# - pa_<sid>_module=<module name>, name of the module to load for this sink
+#   If a module variable is not defined, the sink is considered extern
+#   and won't be added to the config file. The main use cases are sinks
+#   that are defined some other way (e.g. qahw) or sinks that have already
+#   been saved to the config. The reason for virtual sink is to associate
+#   a sid with a name, to use for children sinks.
+# - pa_<sid>_params=<list of pid>, space separated list all the parameters
+#   associated to a sink (See note about leading and trailing spaces
+#   below)
+# - pa_<sid>_auto=1, the sink will only be added to PulseAudio config file
+#   if it is referenced by a parent. This allows to create sinks in case
+#   they will be needed later by some other helper script.
+# - pa_<sid>_<pid>_n=<param name>, name of a sink parameter
+# - pa_<sid>_<pid>_v=<param name>, value of a sink parameter
+#
+# Special pids:
+# - "name": if this pid doesn't have a name ("(sid)_name_n" unset/empty)
+#   the parameter won't be saved to the PA config file. However, the value
+#   is still required if the sink is to be used as a child sink for
+#   a filter or as a default sink.
+#   A typical use case for not having the name is for sinks that auto-contruct
+#   their name.
+# - "children": the value for that pid should be a space separated list
+#   of sid of the child sinks instead their PA name. The sid will be
+#   replaced with the PA name when the PA config file is generated. This
+#   is to make it easier to know which sinks must be writen in the PA
+#   config file first
+#
+# Other notes:
+# - a list of sids or pids has leading and trailing spaces so that we
+#   don't need to handle the first and last entry of the list differently
+#   from mid-list entries, i.e. it's always "<space><entry><space>".
+#   This is necessary because it's common to have a sink name being a
+#   submatch for another sink, e.g. "bt_proxy" and "bt_proxy_remap".
+# - when creating a sink, it will automatically get the name from its
+#   sid, as if "set_sink_name <sid> 'sink_name' '<sid>'" (or just
+#   "set_sink_name <sid>") was used. If the name or the PA parameter
+#   name is different, then explicitly call set_sink_name
 
-if [ "${compressed_enabled:-0}" -eq 1 ]
-then
-	#compressed offload is enabled, thus disable zone configuration
-	zone_count=0
-	enable_default_sink="#"
-else
+die() {
+	printf "%s\n" "$1" >&2
+	exit 1
+}
 
-	#By default, latency level is set as "Low Latency"
-	latency_level="$(adkcfg -f $ADK_CONFIG read audio.manager.latency_level 2>/dev/null)"
-	if [ "$latency_level" = "Normal" ]
-	then
-		#Latency level is set to normal
-		user_config_remap_params="master=offload0"
-	fi
+warn() {
+	printf "%s\n" "$1" >&2
+}
 
-	#By default, zone configuration is disabled
-	zone_cfg_enabled="$(adkcfg -f $ADK_CONFIG read audio.manager.enable_zones_cfg 2>/dev/null)"
-	if [ "${zone_cfg_enabled:-0}" -eq 1 ]
-	then
-		zone_count="$(adkcfg -f $ADK_CONFIG read audio.manager.zones_cnt 2>/dev/null)"
+usage() {
+	cat <<EOF
+Usage:
+    $(basename "$0") [-r|--restart]
+    $(basename "$0") [-h|--help]
+
+Update the pulseaudio configuration
+
+Options:
+  -h, --help
+      This help.
+  -r, --restart
+      Restart pulseaudio if the config changes
+
+EOF
+	exit $1
+}
+
+allow_pa_restart=0
+options=$(getopt -o hr -l help,restart -n "$(basename "$0")" -- "$@") || usage 1 1>&2
+eval set -- "$options"
+while : ; do
+	case $1 in
+		-h|--help) usage 0;;
+		-r|--restart) allow_pa_restart=1; shift;;
+		--) shift; break;;
+		*) # Can this happen?
+			echo "$(basename "$0"): unknown parameter $1" >&2
+			usage 1 1>&2
+			;;
+	esac
+done
+[ $# -eq 0 ] || { echo "$(basename "$0"): unknown parameter $1" >&2; usage 1 1>&2; }
+
+restart_pa() {
+	if [ "$allow_pa_restart" -eq 1 ]; then
+		# "systemctl restart" can be quite slow and currently causes
+		# an assertion failure anyway
+		systemctl kill -s SIGKILL pulseaudio
 	else
-		#Zone configuration is explicitly disabled.
-		zone_count=0
+		echo "Not restarting PulseAudio"
 	fi
-fi
+}
 
-while [ $cnt -le "$zone_count" ]; do
+create_sink() {
+	local sid="$1"
+	local module="$2"
 
-	zone_available=""
-	splitter_music_params="slaves=user_config_remap,stereo_downmix"
+	[ "$sid" != "sinks" ] && [ "$sid" != "default" ] && [ "$sid" != "done" ] || die "$sid: '$sid' is a reserved sid"
 
-	#IntraI2SZone Channel count and list
-	intra_i2s="$(adkcfg -f $ADK_CONFIG read audio.manager.zone$cnt.intra_i2s 2>/dev/null)"
+	eval pa_${sid}_module=\"\$module\"
 
-	if [ "$intra_i2s" -eq 1 ]
-	then
-		downmix_master="offload0-downmix"
-		intra_i2s_ch_cnt="$(adkcfg -f $ADK_CONFIG read audio.manager.zone$cnt.intra_i2s_ch_cnt 2>/dev/null)"
-		if [ "$intra_i2s_ch_cnt" -ne 0 ]
-		then
-			intra_i2s_channel_list=""
-			map_id=$((intra_i2s_ch_cnt-2))
-			while [ $map_id -lt $intra_i2s_ch_cnt ];do
-				channel="$(adkcfg -f $ADK_CONFIG read audio.manager.zone$cnt.intra_i2s_ch_list.$map_id.intra_i2s_ch_label 2>/dev/null)"
-
-				if [ -z "$intra_i2s_channel_list" ]
-				then
-					intra_i2s_channel_list=$channel
-				else
-					intra_i2s_channel_list=$intra_i2s_channel_list,$channel
-				fi
-				map_id=$((map_id+1))
-			done
-		fi
+	if [ "$pa_sinks" == "${pa_sinks/ $sid /}" ]; then
+		[ -n "$pa_sinks" ] || pa_sinks=" "
+		pa_sinks="$pa_sinks$sid "
 	fi
 
-	#Profile Config Channel count and list
-	active_profile="$(adkcfg -f $ADK_CONFIG read  audio.manager.zone$cnt.active_profile_id 2>/dev/null)"
+	set_sink_name $sid "sink_name" "$sid"
+}
 
-	profile_ch_cnt="$(adkcfg -f $ADK_CONFIG read  "audio.manager.zone$cnt.profile_$active_profile.ch_cnt" 2>/dev/null)"
+# For convenience, if the PA name is the same as the sid, it can be
+# omitted
+create_extern_sink() {
+	local sid="$1"
+	local name="$2"
 
-	if [ "$profile_ch_cnt" -eq 0 ]
-	then
-		profile_ch_cnt=$DEFAULT_CHANNEL_COUNT
-		break
+	[ "$sid" != "sinks" ] && [ "$sid" != "default" ] && [ "$sid" != "done" ] || die "$sid: '$sid' is a reserved sid"
+	[ -n "$name" ] || name="$sid"
+
+	eval pa_${sid}_name_v=\"\$name\"
+}
+
+set_sink_auto() {
+	local sid="$1"
+	eval pa_${sid}_auto=1
+}
+
+set_default_sink() {
+	local sid="$1"
+	pa_default="$sid"
+}
+
+get_sink_params() {
+	local sid="$1"
+	eval printf %s \"\$pa_${sid}_params\"
+}
+
+set_sink_params() {
+	local sid="$1"
+	local params="$2"
+	eval pa_${sid}_params=\"\${params}\"
+}
+
+add_sink_params() {
+	local sid="$1"
+	local pid="$2"
+	local params="$(get_sink_params $sid)"
+	if [ "$params" == "${params/ $pid /}" ]; then
+		[ -n "$params" ] || params=" "
+		params="$params$pid "
+		set_sink_params "$sid" "$params"
+	fi
+}
+
+get_sink_param_name() {
+	local sid="$1"
+	local pid="$2"
+	eval printf %s  \"\$pa_${sid}_${pid}_n\"
+}
+
+get_sink_param_value() {
+	local sid="$1"
+	local pid="$2"
+	eval printf %s  \"\$pa_${sid}_${pid}_v\"
+}
+
+set_sink_param() {
+	local sid="$1"
+	local pid="$2"
+	local name
+	local value
+
+	[ "$pid" != "params" ] && [ "$pid" != "module" ] || die "$sid: '$pid' is a reserved pid"
+
+	if [ $# -eq 3 ]; then
+		name="$2"
+		value="$3"
+	else
+		name="$3"
+		value="$4"
 	fi
 
-	map_id=0
-	while [ $map_id -lt "$profile_ch_cnt" ];do
-		channel="$(adkcfg -f $ADK_CONFIG read "audio.manager.zone$cnt.profile_$active_profile.ch_list.$map_id.ch_label" 2>/dev/null)"
+	add_sink_params $sid $pid
 
-		if [ $map_id -eq 0 ]
-		then
-			profile_channel_list=$channel
-		else
-			profile_channel_list=$profile_channel_list,$channel
-		fi
+	eval pa_${sid}_${pid}_n=\"\$name\"
+	eval pa_${sid}_${pid}_v=\"\$value\"
+}
 
-		map_id=$((map_id+1))
+remove_sink_param() {
+	local sid="$1"
+	local pid="$2"
+	local params="$(get_sink_params $sid)"
+	set_sink_params "$sid" "${params/ $pid / }"
+}
 
+# convenient function for setting the name. 3 way to call it
+# - set_sink_name <sid>
+#   assume the name of the parameter is "sink_name" and the PA name is
+#   the same as the sid
+# - set_sink_name <sid> <name>
+#   assume the name of the parameter is "sink_name" and the PA name as
+#   passed as a parameter
+# - set_sink_name <sid> <param name> <name>
+#   doesn't make any assumptions
+set_sink_name() {
+	local sid="$1"
+	local name
+	local value
+
+	if [ $# -eq 1 ]; then
+		name="sink_name"
+		value="$sid"
+	elif [ $# -eq 2 ]; then
+		name="sink_name"
+		value="$2"
+	else
+		name="$2"
+		value="$3"
+	fi
+	set_sink_param "$sid" name "$name" "$value"
+}
+
+# Convenient function to set the first child of a sink
+set_sink_child() {
+	local sid="$1"
+	local name="$2"
+	local value="$3"
+
+	set_sink_param "$sid" children "$name" " $value "
+}
+
+# Convenient function to add more children to a sink. The sink must
+# already have at least one child
+add_sink_child() {
+	local sid="$1"
+	local child="$2"
+	local children="$(get_sink_param_value $sid children)"
+	
+	# remove the child it's there already to avoid duplicates
+	children="${children/ $child / }"
+
+	set_sink_param "$sid" children "$(get_sink_param_name $sid children)" "$children$child "
+}
+
+remove_sink_child() {
+	local sid="$1"
+	local child="$2"
+	local children="$(get_sink_param_value $sid children)"
+
+	children="${children/ $child / }"
+
+	set_sink_param "$sid" children "$(get_sink_param_name $sid children)" "$children"
+}
+
+escape_val() {
+	local val="$1"
+	printf %s "$val" | sed -e 's_\\_\\\\_g' -e 's_\n_\\\n_g' -e 's_'\''_\\'\''_g'
+}
+
+write_line() {
+	printf "%s\n" "$1" >&3
+}
+
+write_sink() {
+	local sid="$1"
+	local required="$2"
+	local sink_cfg
+	local module
+	local child
+	local pid
+	local var
+	local val
+	local first
+	local auto
+
+	eval module=\"\$pa_${sid}_module\"
+	if [ -z $module ]; then
+		# extern sink, ignore
+		return 0
+	fi
+
+	# Check if it's an "auto" sink, i.e. only added if it has an upstream
+	eval auto=\"\$pa_${sid}_auto\"
+	[ "${required:-0}" -eq 1 ] || [ "${auto:-0}" -ne 1 ] || return 0
+ 
+	# unset the module value, effectively converting the sink to extern
+	# so that we won't save it again if another sink references it
+	eval unset pa_${sid}_module
+
+	# Save the children
+	for child in $(get_sink_param_value "$sid" children); do
+		write_sink $child 1
 	done
 
-	#User Config Channel count and list
-	active_user="$(adkcfg -f $ADK_CONFIG read "audio.manager.zone$cnt.profile$active_profile.active_user_config_id" 2>/dev/null)"
+	sink_cfg="load-module $module"
 
-	if [ "$active_user" -eq 0 ]
-	then
-		user_ch_cnt=$profile_ch_cnt
-		user_channel_list=$profile_channel_list
-	else
-		user_ch_cnt="$(adkcfg -f $ADK_CONFIG read "audio.manager.zone$cnt.profile$active_profile.user_config_$active_user.ch_cnt" 2>/dev/null)"
+	# Special handling for "name" (may not have a parameter name)
+	var="$(get_sink_param_name $sid name)"
+	if [ -n "$var" ]; then
+		val="$(get_sink_param_value $sid name)"
+		sink_cfg="$sink_cfg $var=$(escape_val "$val")"
+	fi
 
-		if [ "$user_ch_cnt" -eq 0 ]
-		then
-			user_ch_cnt=$DEFAULT_CHANNEL_COUNT
-			break
-		fi
-
-		map_id=0
-		while [ $map_id -lt $user_ch_cnt ];do
-			channel="$(adkcfg -f $ADK_CONFIG read "audio.manager.zone$cnt.profile$active_profile.user_config_$active_user.ch_list.$map_id.ch_label" 2>/dev/null)"
-
-			if [ $map_id -eq 0 ]
-			then
-				user_channel_list=$channel
+	# Special handling for "children" (value is list of sids)
+	var="$(get_sink_param_name $sid children)"
+	if [ -n "$var" ]; then
+		sink_cfg="$sink_cfg $var="
+		first=0
+		for child in $(get_sink_param_value "$sid" children); do
+			val=$(get_sink_param_value "$child" name)
+			[ -n "$val" ] || die "$sid: child $child has no name or child doesn't exist"
+			if [ $first -eq 0 ]; then
+				first=1
 			else
-				user_channel_list=$user_channel_list,$channel
+				sink_cfg="$sink_cfg,"
 			fi
-			map_id=$((map_id+1))
+			sink_cfg="$sink_cfg$(escape_val "$val")"
 		done
 	fi
 
-	cnt=$((cnt+1))
+	# Other parameters
+	for pid in $(get_sink_params "$sid"); do
+		[ "$pid" != "name" ] || continue
+		[ "$pid" != "children" ] || continue
+		var="$(get_sink_param_name $sid $pid)"
+		val="$(get_sink_param_value $sid $pid)"
+		sink_cfg="$sink_cfg $var=$(escape_val "$val")"
+	done
+	write_line "$sink_cfg"
+}
 
+write_config() {
+	local sid
+	local name
+
+	# Use FD 3 for output (not using stdout, much less stderr, to avoid
+	# corruption from tools that write info/debug/warn to the standard
+	# outputs)
+	exec 3> "$PULSE_TMP"
+
+	for sid in $pa_sinks; do
+		write_sink $sid
+	done
+
+	if [ -n "$pa_default" ]; then
+		# In case the default sink was marked as "auto"
+		write_sink $pa_default 1
+		
+		eval name=\"\$pa_${pa_default}_name_v\"
+		[ -n "$name" ] || die "$pa_default: no name or doesn't exist"
+		write_line "set-default-sink $name"
+	fi
+
+	exec 3>&-
+}
+
+
+# Process custom configurations
+
+for f in /etc/pulse/pa_config.d/*; do
+	# Ideally, we would want to run the helper scripts in a subshell to
+	# ensure it doesn't modify unexpected variables but they still need
+	# to modify the pacfg_xxx ones. "declare"+"eval" could be use to
+	# copy the modified variable back into the parent shell but
+	# "declare" doesn't exist in busybox's shells.
+	# Use a function to allow the helper to use "local var" if needed
+	run_helper() {
+		# It looks like the "|| :" doesn't work to prevent the main
+		# script for exiting when sourcing the helper script
+		set +e
+		. "$f" # execute helper script
+		set -e
+	}
+	run_helper
+	[ -z "$pa_done" ] || break
 done
 
-if [ "$zone_count" -ne 0 ]
-then
-	user_config_remap_params="$user_config_remap_params remix=no channels=$user_ch_cnt channel_map=$user_channel_list master_channel_map=$user_channel_list"
-	splitter_music_params="$splitter_music_params channels=$profile_ch_cnt channel_map=$profile_channel_list"
-fi
+write_config
 
-cat <<EOF >"$PULSE_TMP"
-${enable_default_sink}load-module module-null-sink sink_name=bt_proxy
-${zone_available}load-module module-null-sink sink_name=downmix_proxy channels=2 channel_map=front-left,front-right
-${zone_available}load-module module-remap-sink sink_name=downmix_remap remix=no channels=2 master=$downmix_master master_channel_map=$intra_i2s_channel_list channel_map=front-left,front-right
-${enable_default_sink}load-module module-remap-sink sink_name=bt_proxy_remap remix=no channels=2 master=bt_proxy master_channel_map=front-left,front-right channel_map=front-left,front-right
-${zone_available}load-module module-combine-sink sink_name=stereo_downmix channels=2 channel_map=front-left,front-right slaves=$stereo_downmix_slaves
-${enable_default_sink}load-module module-remap-sink sink_name=user_config_remap $user_config_remap_params
-${enable_default_sink}load-module module-combine-sink sink_name=splitter_music $splitter_music_params
-${enable_default_sink}set-default-sink splitter_music
-EOF
-
-if ! cmp "$PULSE_TMP" "$PULSE_FILE" >/dev/null 2>&1; then
-        mv -f "$PULSE_TMP" "$PULSE_FILE"
+if cmp "$PULSE_TMP" "$PULSE_FILE" >/dev/null 2>&1; then
+	rm -f "$PULSE_TMP"
+	echo "Configuration unchanged"
 else
-        rm -f "$PULSE_TMP"
-        echo "Configuration unchanged"
+	mv -f "$PULSE_TMP" "$PULSE_FILE"
+	restart_pa
 fi

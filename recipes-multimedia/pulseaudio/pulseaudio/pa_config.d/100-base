@@ -1,0 +1,49 @@
+#!/bin/sh
+
+ADK_CONFIG=/data/adk.audiomanager.db
+
+latency_level="$(adkcfg -f $ADK_CONFIG read audio.manager.latency_level 2>/dev/null)"
+if [ "$latency_level" = "Normal" ]
+then
+	main_sink="offload0"
+else
+	main_sink="offload_ll"
+fi
+
+# Pre-existing sinks
+create_extern_sink offload_ll "offload-low-latency"
+create_extern_sink offload0
+
+# BT sink proxy/placeholder
+create_sink bt_proxy "module-null-sink"
+set_sink_param bt_proxy "channels" "2"
+set_sink_param bt_proxy "channel_map" "front-left,front-right"
+
+# BT sink remap (anchor point)
+create_sink bt_proxy_remap "module-remap-sink"
+set_sink_child bt_proxy_remap "master" bt_proxy
+set_sink_param bt_proxy_remap "remix" "no"
+set_sink_param bt_proxy_remap "channels" "2"
+set_sink_param bt_proxy_remap "master_channel_map" "front-left,front-right"
+set_sink_param bt_proxy_remap "channel_map" "front-left,front-right"
+
+# Combine sink for stereo (downmixed) audio in case it is needed later
+# by other helper scripts
+create_sink stereo_downmix "module-combine-sink"
+set_sink_auto stereo_downmix
+set_sink_child stereo_downmix "slaves" bt_proxy_remap
+set_sink_param stereo_downmix "channels" "2"
+set_sink_param stereo_downmix "channel_map" "front-left,front-right"
+
+# Local playback remap sink
+create_sink user_config_remap "module-remap-sink"
+set_sink_child user_config_remap "master" "$main_sink"
+
+# Global combine sink (splitter_music)
+create_sink splitter_music "module-combine-sink"
+set_sink_child splitter_music "slaves" user_config_remap
+# Add bt_proxy_remap as a child for now, since we don't yet know if
+# stereo_dowmix should be used
+add_sink_child splitter_music bt_proxy_remap
+
+set_default_sink splitter_music
