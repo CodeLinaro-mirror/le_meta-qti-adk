@@ -1,13 +1,13 @@
-From eed411434540b7cb098054ea60555c9f45b40ece Mon Sep 17 00:00:00 2001
+From 8d27ad1e61c7a6bbbb656bb2973bce1aad6fdbdd Mon Sep 17 00:00:00 2001
 From: Arindam Biswas <arinbisw@codeaurora.org>
-Date: Wed, 20 Nov 2019 12:40:02 +0530
-Subject: [PATCH] Adding dsd stream native playback support in gst pulse
+Date: Thu, 5 Dec 2019 17:27:51 +0530
+Subject: [PATCH] Adding dsd stream native playback support in gst pulse module
 
 ---
  ext/pulse/pulsedirectsink.c |  2 +-
- ext/pulse/pulsedirectsrc.c  |  9 +++++++++
+ ext/pulse/pulsedirectsrc.c  | 22 ++++++++++++++++++++--
  ext/pulse/pulseutil.c       | 36 +++++++++++++++++++++++++++---------
- 3 files changed, 37 insertions(+), 10 deletions(-)
+ 3 files changed, 48 insertions(+), 12 deletions(-)
 
 diff --git a/ext/pulse/pulsedirectsink.c b/ext/pulse/pulsedirectsink.c
 index 6d0c902..545ef99 100644
@@ -23,35 +23,50 @@ index 6d0c902..545ef99 100644
     } else {
      /* There should be no other format we support as of now */
 diff --git a/ext/pulse/pulsedirectsrc.c b/ext/pulse/pulsedirectsrc.c
-index 8cfd4ff..ba39494 100644
+index 8cfd4ff..86b2ba2 100644
 --- a/ext/pulse/pulsedirectsrc.c
 +++ b/ext/pulse/pulsedirectsrc.c
 @@ -1363,6 +1363,8 @@ gst_pulsedirectsrc_create_stream (GstPulseDirectSrc * pulsesrc,
    GstAudioRingBufferSpec new_spec, *spec = NULL;
    const gchar *name;
    int i;
-+  int dsdtype;
-+  gchar * format1;
++  int dsdtype, capture_freq;
++  gboolean is_non_native = FALSE;
 
    /* If we already have a stream (renegotiation), free it first */
    if (pulsesrc->stream) {
-@@ -1402,6 +1404,11 @@ gst_pulsedirectsrc_create_stream (GstPulseDirectSrc * pulsesrc,
+@@ -1402,6 +1404,10 @@ gst_pulsedirectsrc_create_stream (GstPulseDirectSrc * pulsesrc,
      if (!gst_pulsedirectsrc_parse_caps (&new_spec, *caps))
        goto invalid_caps;
 
 +    if (pulsesrc->non_pcm) {
-+      format1 = gst_structure_get_name (s);
-+      if (g_str_equal (format1, "audio/x-dsd"))
++      if (gst_structure_has_name(s, "audio/x-dsd"))
 +          gst_structure_get_int(s, "dsd-type", &dsdtype);
 +    }
      /* Keep the refcount of the caps at 1 to make them writable */
      gst_caps_unref (new_spec.caps);
 
-@@ -1427,6 +1434,8 @@ gst_pulsedirectsrc_create_stream (GstPulseDirectSrc * pulsesrc,
-     pa_format_info_set_rate (formats[0], GST_AUDIO_INFO_RATE (&spec->info));
+@@ -1423,10 +1429,22 @@ gst_pulsedirectsrc_create_stream (GstPulseDirectSrc * pulsesrc,
+   if (pulsesrc->non_pcm) {
+     format = pa_format_info_new ();
+     formats[0] = format;
+-    format->encoding = PA_ENCODING_DSD;
+-    pa_format_info_set_rate (formats[0], GST_AUDIO_INFO_RATE (&spec->info));
++    if (gst_structure_has_name(s, "audio/x-dsd")) {
++        format->encoding = PA_ENCODING_DSD;
++        if(gst_structure_get_boolean(s, "non-native", &is_non_native) == TRUE) {
++            if(gst_structure_get_int (s, "capture-frequency", &capture_freq) != TRUE)
++                return FALSE;
++        }
++    }
++    if(is_non_native == TRUE)
++        pa_format_info_set_rate (formats[0],capture_freq);
++    else
++        pa_format_info_set_rate (formats[0], GST_AUDIO_INFO_RATE (&spec->info));
++    pa_format_info_set_rate (formats[0], 44100);
      pa_format_info_set_channels (formats[0],
          GST_AUDIO_INFO_CHANNELS (&spec->info));
-+    if (g_str_equal (format1, "audio/x-dsd"))
++    if (gst_structure_has_name(s, "audio/x-dsd"))
 +         pa_format_info_set_prop_int (formats[0], "dsd-type", dsdtype);
    } else {
      if (!gst_pulse_fill_sample_spec (spec, &pulsesrc->sample_spec))
