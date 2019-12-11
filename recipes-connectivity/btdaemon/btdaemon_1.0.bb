@@ -1,4 +1,4 @@
-inherit autotools pkgconfig systemd
+inherit cmake pkgconfig systemd
 
 DESCRIPTION = "Bluetooth Service Daemon"
 LICENSE = "Apache-2.0"
@@ -20,7 +20,7 @@ RDEPENDS_${PN} = "libsystemdq"
 
 CPPFLAGS_append = " -DUSE_LIBHW_AOSP"
 
-EXTRA_OECONF = "--enable-target=${BASEMACHINE}"
+EXTRA_OECMAKE = "-DINCLUDES_SYSROOT=${STAGING_INCDIR}"
 
 FILES_${PN} += " \
         ${systemd_system_unitdir} \
