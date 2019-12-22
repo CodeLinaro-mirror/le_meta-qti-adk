@@ -7,7 +7,7 @@ DEPENDS = "adk-utils adk-config adk-ipc data dsutils qmi qmi-framework libnl pul
 # version of "data" (missing header, missing libraries), likely caused by a bug
 # in the way tasks dependencies are computed by bitbake when using a prebuilt
 # package, like its dependencies are not correctly inherited/computed.
-DEPENDS += "common configdb xmllib diag time-genoff adk-messages adk-message-service quartz-host liblog"
+DEPENDS += "common configdb xmllib diag time-genoff adk-messages adk-message-service quartz-host liblog bluetooth-le"
 
 FILESEXTRAPATHS_prepend := "${THISDIR}/files:"
 FILESPATH_prepend = "${WORKSPACE}/vendor/qcom/opensource/:"
@@ -27,7 +27,7 @@ SRC_URI = "file://adk-managers/ \
 
 S = "${WORKDIR}/adk-managers"
 
-RDEPENDS_${PN} = "data dsutils qmi qmi-framework libnl lighttpd lighttpd-module-rewrite pulseaudio adk-mediaplayer-lib adk-messages adk-message-service "
+RDEPENDS_${PN} = "data dsutils qmi qmi-framework libnl lighttpd lighttpd-module-rewrite pulseaudio adk-mediaplayer-lib adk-messages adk-message-service bluetooth-le"
 
 # BT-daemon is added to RDEPENDS if BT control feature is enabled in Connectivity Manager
 CONNECTIVITY_MANAGER_BT_CONTROL_ENABLED ??= "ON"
