@@ -1,0 +1,694 @@
+From f4fbb6d88888ca58031888fffe7b74c02d9b84e0 Mon Sep 17 00:00:00 2001
+From: Santhosh S <sants@codeaurora.org>
+Date: Thu, 9 Jan 2020 19:06:21 +0530
+Subject: [PATCH] pulsedirectsrc : Support added to handle TTP
+
+- Add support for IEC61937 capture
+- Enable peek with timestamps
+- Use format to connect to pulseaudio instead of sample spec
+- Add capture latency property
+- Handled failure on create stream and prepare
+- Cleaned up DSD code
+---
+ ext/pulse/pulsedirectsrc.c | 318 ++++++++++++++++---------------------
+ ext/pulse/pulsedirectsrc.h |   9 +-
+ ext/pulse/pulseutil.c      |  50 +++---
+ 3 files changed, 169 insertions(+), 208 deletions(-)
+
+diff --git a/ext/pulse/pulsedirectsrc.c b/ext/pulse/pulsedirectsrc.c
+index 86b2ba2..085e7ff 100644
+--- a/ext/pulse/pulsedirectsrc.c
++++ b/ext/pulse/pulsedirectsrc.c
+@@ -58,7 +58,6 @@ GST_DEBUG_CATEGORY_EXTERN (pulse_debug);
+ #define GST_CAT_DEFAULT pulse_debug
+ 
+ #define PROVIDE_CLOCK             TRUE
+-#define CUSTOM_TIMESTAMP          FALSE
+ 
+ #define DEFAULT_SERVER            NULL
+ #define DEFAULT_DEVICE            NULL
+@@ -67,7 +66,7 @@ GST_DEBUG_CATEGORY_EXTERN (pulse_debug);
+ #define DEFAULT_TIMESTAMP         FALSE
+ #define DEFAULT_PROVIDE_CLOCK     TRUE
+ #define MAX_VOLUME                10.0
+-#define DEFAULT_ENCODING_FORMAT   "pcm"
++#define DEFAULT_CAPTURE_INTERVAL ((20 * GST_MSECOND) / GST_USECOND)
+ 
+ #define CONTEXT_OK(c) ((c) && PA_CONTEXT_IS_GOOD (pa_context_get_state ((c))))
+ #define STREAM_OK(s) ((s) && PA_STREAM_IS_GOOD (pa_stream_get_state ((s))))
+@@ -84,7 +83,7 @@ enum
+   PROP_SOURCE_OUTPUT_INDEX,
+   PROP_TIMESTAMP,
+   PROP_PROVIDE_CLOCK,
+-  PROP_ENCODING_FORMAT,
++  PROP_CAPTURE_INTERVAL,
+   PROP_LAST
+ };
+ 
+@@ -178,8 +177,8 @@ gst_pulsedirectsrc_class_init (GstPulseDirectSrcClass * klass)
+           G_PARAM_READABLE | G_PARAM_STATIC_STRINGS));
+ 
+   g_object_class_install_property (gobject_class, PROP_TIMESTAMP,
+-      g_param_spec_boolean ("timestamp", "Timestamp",
+-          "Provide buffers with timestamp", DEFAULT_TIMESTAMP,
++      g_param_spec_boolean ("capture-timestamp", "Timestamp",
++          "Capture buffers with timestamp", DEFAULT_TIMESTAMP,
+           G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS));
+ 
+   g_object_class_install_property (gobject_class, PROP_PROVIDE_CLOCK,
+@@ -187,10 +186,12 @@ gst_pulsedirectsrc_class_init (GstPulseDirectSrcClass * klass)
+           "Provide a clock that can be used as the pipeline clock",
+           DEFAULT_PROVIDE_CLOCK, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS));
+ 
+-  g_object_class_install_property (gobject_class, PROP_ENCODING_FORMAT,
+-      g_param_spec_string ("encoding-format", "Encoding Format",
+-          "The PulseAudio source format to connect to",
+-          DEFAULT_ENCODING_FORMAT, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS));
++  /* Configure capture interval in microseconds. */
++  g_object_class_install_property (gobject_class, PROP_CAPTURE_INTERVAL,
++      g_param_spec_int64 ("capture-interval", "Capture Interval",
++          "The minimum amount of data to read in each iteration in "
++          "microseconds ", 1, G_MAXINT64, DEFAULT_CAPTURE_INTERVAL,
++          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS));
+ 
+   clientname = gst_pulse_client_name ();
+   GST_LOG_OBJECT (gstbasesrc_class, " Client Name : %s", clientname);
+@@ -271,7 +272,6 @@ gst_pulsedirectsrc_init (GstPulseDirectSrc * pulsesrc)
+ {
+   pulsesrc->server = NULL;
+   pulsesrc->device = NULL;
+-  pulsesrc->encoding_format = NULL;
+   pulsesrc->client_name = gst_pulse_client_name ();
+   pulsesrc->device_description = NULL;
+ 
+@@ -293,7 +293,7 @@ gst_pulsedirectsrc_init (GstPulseDirectSrc * pulsesrc)
+ 
+   pulsesrc->provide_clock = DEFAULT_PROVIDE_CLOCK;
+   pulsesrc->timestamp = DEFAULT_TIMESTAMP;
+-  pulsesrc->non_pcm = FALSE;
++  pulsesrc->capture_interval = DEFAULT_CAPTURE_INTERVAL;
+ 
+ #if PROVIDE_CLOCK
+   pulsesrc->clock = gst_audio_clock_new ("PulseDirectSrcClock",
+@@ -374,7 +374,6 @@ gst_pulsedirectsrc_finalize (GObject * obj)
+ 
+   g_free (psrc->server);
+   g_free (psrc->device);
+-  g_free (psrc->encoding_format);
+   g_free (psrc->client_name);
+ 
+   /* TODO: check if clock is unref properly */
+@@ -738,14 +737,10 @@ gst_pulsedirectsrc_set_property (GObject * object, guint prop_id,
+     case PROP_TIMESTAMP:
+       psrc->timestamp = g_value_get_boolean (value);
+       break;
+-    case PROP_ENCODING_FORMAT:
+-      g_free (psrc->encoding_format);
+-      psrc->encoding_format = g_value_dup_string (value);
+-      if (!g_str_equal (psrc->encoding_format, "pcm")) {
+-        GST_DEBUG_OBJECT (psrc, " non pcm ");
+-        psrc->non_pcm = TRUE;
+-      }
++    case PROP_CAPTURE_INTERVAL:
++      psrc->capture_interval = g_value_get_int64 (value);
+       break;
++
+     default:
+       G_OBJECT_WARN_INVALID_PROPERTY_ID (object, prop_id, pspec);
+       break;
+@@ -792,8 +787,8 @@ gst_pulsedirectsrc_get_property (GObject * object, guint prop_id,
+     case PROP_PROVIDE_CLOCK:
+       g_value_set_boolean (value, psrc->provide_clock);
+       break;
+-    case PROP_ENCODING_FORMAT:
+-      g_value_set_string (value, psrc->encoding_format);
++    case PROP_CAPTURE_INTERVAL:
++      g_value_set_int64 (value, psrc->capture_interval);
+       break;
+ 
+     default:
+@@ -1055,6 +1050,9 @@ gst_pulsedirectsrc_set_corked (GstPulseDirectSrc * psrc, gboolean corked,
+   pa_operation *o = NULL;
+   gboolean res = FALSE;
+ 
++  if (gst_pulsedirectsrc_is_dead (psrc, TRUE))
++    goto server_dead;
++
+   GST_DEBUG_OBJECT (psrc, "setting corked state to %d", corked);
+   if (!psrc->stream_connected)
+     return TRUE;
+@@ -1269,9 +1267,10 @@ gst_pulsedirectsrc_parse_caps (GstAudioRingBufferSpec * spec, GstCaps * caps)
+     spec->type = GST_AUDIO_RING_BUFFER_FORMAT_TYPE_RAW;
+   } else if (g_str_equal (format, "audio/x-dsd")) {
+     GST_DEBUG (" It's DSD");
+-    /* extract the needed information from the cap */
++    /* extract the needed information from the caps */
+     gst_structure_get_int (structure, "channels", &info.channels);
+     gst_structure_get_int (structure, "rate", &info.rate);
++    spec->type = GST_AUDIO_RING_BUFFER_FORMAT_TYPE_DSD;
+     GST_DEBUG ("channels %d rate %d", info.channels, info.rate);
+   } else if (g_str_equal (format, "audio/mpeg") &&
+       gst_structure_get_int (structure, "mpegaudioversion", &i) &&
+@@ -1293,7 +1292,28 @@ gst_pulsedirectsrc_parse_caps (GstAudioRingBufferSpec * spec, GstCaps * caps)
+     gst_structure_get_int (structure, "channels", &info.channels);
+     spec->type = GST_AUDIO_RING_BUFFER_FORMAT_TYPE_AC3;
+     info.bpf = 4;
++  } else if (g_str_equal (format, "audio/x-iec61937")) {
++    GST_DEBUG (" It's IEC61937");
++    const gchar *payload_type;
++	gst_structure_get_int (structure, "channels", &info.channels);
++
++    if (!(gst_structure_get_int (structure, "rate", &info.rate)))
++      goto parse_error;
++
++    payload_type = gst_structure_get_string (structure, "payload-type");
++
++    if (!payload_type || g_strcmp0 (payload_type, "normal") == 0)
++      info.bpf = 4;             /* stereo s16 equivalent */
++    else if (g_strcmp0 (payload_type, "4x") == 0)
++      info.bpf = 16;            /* 4 * stereo s16 equivalent */
++    else if (g_strcmp0 (payload_type, "hbr") == 0)
++      info.bpf = 16;            /* 8ch s16 equivalent, rate accounts for higher bitrate */
++    else
++      goto parse_error;
++
++    spec->type = GST_AUDIO_RING_BUFFER_FORMAT_TYPE_IEC61937;
+   }
++
+   /* TODO: check for other audio formats as well */
+   else {
+     /* There should be no other format we support as of now */
+@@ -1355,16 +1375,12 @@ gst_pulsedirectsrc_create_stream (GstPulseDirectSrc * pulsesrc,
+ {
+   GST_LOG_OBJECT (pulsesrc, " Creating a new stream ");
+   pa_channel_map channel_map;
+-  const pa_channel_map *m;
+-  pa_format_info *format;
+   pa_format_info *formats[1];
+   GstStructure *s;
+   gboolean need_channel_layout = FALSE;
+   GstAudioRingBufferSpec new_spec, *spec = NULL;
+   const gchar *name;
+   int i;
+-  int dsdtype, capture_freq;
+-  gboolean is_non_native = FALSE;
+ 
+   /* If we already have a stream (renegotiation), free it first */
+   if (pulsesrc->stream) {
+@@ -1400,14 +1416,11 @@ gst_pulsedirectsrc_create_stream (GstPulseDirectSrc * pulsesrc,
+     }
+ 
+     memset (&new_spec, 0, sizeof (GstAudioRingBufferSpec));
+-    new_spec.latency_time = GST_SECOND;
++    /*  TODO: Is spec latency required to set */
++    //new_spec.latency_time = GST_SECOND;
+     if (!gst_pulsedirectsrc_parse_caps (&new_spec, *caps))
+       goto invalid_caps;
+ 
+-    if (pulsesrc->non_pcm) {
+-      if (gst_structure_has_name(s, "audio/x-dsd"))
+-          gst_structure_get_int(s, "dsd-type", &dsdtype);
+-    }
+     /* Keep the refcount of the caps at 1 to make them writable */
+     gst_caps_unref (new_spec.caps);
+ 
+@@ -1426,28 +1439,18 @@ gst_pulsedirectsrc_create_stream (GstPulseDirectSrc * pulsesrc,
+     g_assert_not_reached ();
+   }
+ 
+-  if (pulsesrc->non_pcm) {
+-    format = pa_format_info_new ();
+-    formats[0] = format;
+-    if (gst_structure_has_name(s, "audio/x-dsd")) {
+-        format->encoding = PA_ENCODING_DSD;
+-        if(gst_structure_get_boolean(s, "non-native", &is_non_native) == TRUE) {
+-            if(gst_structure_get_int (s, "capture-frequency", &capture_freq) != TRUE)
+-                return FALSE;
+-        }
++  if (!gst_pulse_fill_format_info (spec, &pulsesrc->format, &pulsesrc->rate,
++          &pulsesrc->channels, FALSE))
++    goto invalid_spec;
++
++  if (pa_format_info_is_pcm (pulsesrc->format)) {
++    if (need_channel_layout) {
++      /* FIXME: Is this correct? */
++      pa_channel_map_init_auto (&channel_map, pulsesrc->channels,
++          PA_CHANNEL_MAP_DEFAULT);
+     }
+-    if(is_non_native == TRUE)
+-        pa_format_info_set_rate (formats[0],capture_freq);
+-    else
+-        pa_format_info_set_rate (formats[0], GST_AUDIO_INFO_RATE (&spec->info));
+-    pa_format_info_set_rate (formats[0], 44100);
+-    pa_format_info_set_channels (formats[0],
+-        GST_AUDIO_INFO_CHANNELS (&spec->info));
+-    if (gst_structure_has_name(s, "audio/x-dsd"))
+-         pa_format_info_set_prop_int (formats[0], "dsd-type", dsdtype);
+-  } else {
+-    if (!gst_pulse_fill_sample_spec (spec, &pulsesrc->sample_spec))
+-      goto invalid_spec;
++
++    pa_format_info_set_channel_map (pulsesrc->format, &channel_map);
+   }
+ 
+   pa_threaded_mainloop_lock (pulsesrc->mainloop);
+@@ -1456,58 +1459,23 @@ gst_pulsedirectsrc_create_stream (GstPulseDirectSrc * pulsesrc,
+     goto bad_context;
+ 
+   name = "Record Stream";
+-  GST_DEBUG_OBJECT (pulsesrc, " need_channel_layout %d pulsesrc->proplist %d ",
+-      need_channel_layout, pulsesrc->proplist);
+-  if (pulsesrc->non_pcm) {
+-    /* TODO add proplist if any */
+-    if (pulsesrc->proplist) {
+-      GST_DEBUG_OBJECT (pulsesrc,
+-          " creating stream with compressed data with proplist");
+-      pulsesrc->stream =
+-          pa_stream_new_extended (pulsesrc->context, name, formats, 1,
+-          pulsesrc->proplist);
+-      if (!pulsesrc->stream) {
+-        goto create_failed;
+-      }
+-    } else {
+-      GST_DEBUG_OBJECT (pulsesrc,
+-          " creating stream with compressed data without proplist");
+-      pulsesrc->stream =
+-          pa_stream_new_extended (pulsesrc->context, name, formats, 1, NULL);
+-      if (!pulsesrc->stream) {
+-        goto create_failed;
+-      }
+-    }
+-    pa_format_info_free (format);
+-  } else {
+-    if (pulsesrc->proplist) {
+-      if (!(pulsesrc->stream = pa_stream_new_with_proplist (pulsesrc->context,
+-                  name, &pulsesrc->sample_spec,
+-                  (need_channel_layout) ? NULL : &channel_map,
+-                  pulsesrc->proplist))) {
+-        GST_DEBUG_OBJECT (pulsesrc, " pa_stream_new_with_proplist ");
+-        goto create_failed;
+-      }
+ 
+-    } else if (!(pulsesrc->stream = pa_stream_new (pulsesrc->context,
+-                name, &pulsesrc->sample_spec,
+-                (need_channel_layout) ? NULL : &channel_map))) {
+-      GST_DEBUG_OBJECT (pulsesrc, " pa_stream_new ");
+-      goto create_failed;
+-    }
+-    GST_DEBUG_OBJECT (pulsesrc, " rate %d", spec->info.rate);
+-    GST_DEBUG_OBJECT (pulsesrc, " channels %d", spec->info.channels);
++  formats[0] = pulsesrc->format;
++
++  if (!(pulsesrc->stream = pa_stream_new_extended (pulsesrc->context,
++              name, formats, 1, pulsesrc->proplist)))
++    goto create_failed;
+ 
+-    if (caps) {
+-      m = pa_stream_get_channel_map (pulsesrc->stream);
+-      gst_pulse_channel_map_to_gst (m, &new_spec);
++  if (caps) {
++    if (pa_format_info_is_pcm (pulsesrc->format)) {
++      gst_pulse_channel_map_to_gst (&channel_map, &new_spec);
+       gst_audio_channel_positions_to_valid_order (new_spec.info.position,
+           new_spec.info.channels);
+-      gst_caps_unref (*caps);
+-      *caps = gst_audio_info_to_caps (&new_spec.info);
+-
+-      GST_DEBUG_OBJECT (pulsesrc, "Caps are %" GST_PTR_FORMAT, *caps);
+     }
++    gst_caps_unref (*caps);
++    *caps = gst_pulse_format_info_to_caps (pulsesrc->format);
++
++    GST_DEBUG_OBJECT (pulsesrc, "Caps are %" GST_PTR_FORMAT, *caps);
+   }
+ 
+   pa_stream_set_state_callback (pulsesrc->stream,
+@@ -1559,7 +1527,6 @@ unlock_and_fail:
+   fail:
+     return FALSE;
+   }
+-
+ }
+ 
+ /* This is essentially gst_base_src_negotiate_default() but the caps
+@@ -1568,76 +1535,56 @@ unlock_and_fail:
+ static gboolean
+ gst_pulsedirectsrc_negotiate (GstBaseSrc * basesrc)
+ {
++  GST_LOG_OBJECT (basesrc, " negotiate ");
++
+   GstPulseDirectSrc *pulsesrc = GST_PULSEDIRECTSRC_CAST (basesrc);
+-  GST_LOG_OBJECT (pulsesrc, " negotiate ");
+   GstCaps *thiscaps;
+   GstCaps *caps = NULL;
+-  GstCaps *dsdcaps = NULL;
+-  GstCaps *anycaps = NULL;
+   GstCaps *peercaps = NULL;
+   gboolean result = FALSE;
+ 
+-  GST_DEBUG_OBJECT (pulsesrc, " non pcm :%d ", pulsesrc->non_pcm);
+-  if (pulsesrc->non_pcm) {
+-    thiscaps = gst_pad_query_caps (GST_BASE_SRC_PAD (basesrc), NULL);
+-    GST_DEBUG_OBJECT (pulsesrc, "non pcm caps of src: %" GST_PTR_FORMAT,
+-        thiscaps);
++  /* first see what is possible on our source pad */
++  thiscaps = gst_pad_query_caps (GST_BASE_SRC_PAD (basesrc), NULL);
++  GST_DEBUG_OBJECT (basesrc, "queried caps of src: %" GST_PTR_FORMAT, thiscaps);
+ 
+-    dsdcaps = gst_caps_new_simple ("audio/x-dsd", "format", G_TYPE_STRING, "U8",
+-        "rate", G_TYPE_INT, (int) 44100, "channels", G_TYPE_INT, (int) 1, NULL);
++  /* nothing or anything is allowed, we're done */
++  if (thiscaps == NULL || gst_caps_is_any (thiscaps))
++    goto no_nego_needed;
+ 
+-    result = gst_pulsedirectsrc_create_stream (pulsesrc, &dsdcaps, NULL);
++  /* get the peer caps */
++  peercaps = gst_pad_peer_query_caps (GST_BASE_SRC_PAD (basesrc), NULL);
++  GST_DEBUG_OBJECT (basesrc, "caps of peer: %" GST_PTR_FORMAT, peercaps);
++
++  if (peercaps) {
++    /* get intersection */
++    caps = gst_caps_intersect (thiscaps, peercaps);
++    GST_DEBUG_OBJECT (basesrc, "intersect: %" GST_PTR_FORMAT, caps);
++    gst_caps_unref (thiscaps);
++    gst_caps_unref (peercaps);
+   } else {
+-    thiscaps = gst_pad_query_caps (GST_BASE_SRC_PAD (basesrc), NULL);
+-    GST_DEBUG_OBJECT (basesrc, "caps of basesrc: %" GST_PTR_FORMAT, thiscaps);
+-    thiscaps =
+-        gst_caps_new_simple ("audio/x-raw", "format", G_TYPE_STRING, "S16LE",
+-        "layout", G_TYPE_STRING, "interleaved", "rate", G_TYPE_INT, (int) 48000,
+-        "channels", G_TYPE_INT, (int) 2, NULL);
+-    result = gst_pulsedirectsrc_create_stream (pulsesrc, &thiscaps, NULL);
+-  }
+-  if (result) {
+-    /* first see what is possible on our source pad */
+-    thiscaps = gst_pad_query_caps (GST_BASE_SRC_PAD (basesrc), NULL);
+-    GST_DEBUG_OBJECT (basesrc, "caps of src: %" GST_PTR_FORMAT, thiscaps);
+-    /* nothing or anything is allowed, we're done */
+-    if (thiscaps == NULL || gst_caps_is_any (thiscaps))
+-      goto no_nego_needed;
+-
+-    /* get the peer caps */
+-    peercaps = gst_pad_peer_query_caps (GST_BASE_SRC_PAD (basesrc), NULL);
+-    GST_DEBUG_OBJECT (basesrc, "caps of peer: %" GST_PTR_FORMAT, peercaps);
+-    if (peercaps) {
+-      /* get intersection */
+-      caps = gst_caps_intersect (thiscaps, peercaps);
+-      GST_DEBUG_OBJECT (basesrc, "intersect: %" GST_PTR_FORMAT, caps);
+-      gst_caps_unref (thiscaps);
+-      gst_caps_unref (peercaps);
+-    } else {
+-      /* no peer, work with our own caps then */
+-      caps = thiscaps;
+-    }
+-    if (caps) {
+-      /* take first (and best, since they are sorted) possibility */
+-      caps = gst_caps_truncate (caps);
+-      /* now fixate */
+-      if (!gst_caps_is_empty (caps)) {
+-        caps = GST_BASE_SRC_CLASS (parent_class)->fixate (basesrc, caps);
+-        GST_DEBUG_OBJECT (basesrc, "fixated to: %" GST_PTR_FORMAT, caps);
+-
+-        if (gst_caps_is_any (caps)) {
+-          /* hmm, still anything, so element can do anything and
+-           * nego is not needed */
+-          result = TRUE;
+-        } else if (gst_caps_is_fixed (caps)) {
+-          /* yay, fixed caps, use those then */
+-          result = gst_pulsedirectsrc_create_stream (pulsesrc, &caps, NULL);
+-          if (result)
+-            result = gst_base_src_set_caps (basesrc, caps);
+-        }
++    /* no peer, work with our own caps then */
++    caps = thiscaps;
++  }
++  if (caps) {
++    /* take first (and best, since they are sorted) possibility */
++    caps = gst_caps_truncate (caps);
++    /* now fixate */
++    if (!gst_caps_is_empty (caps)) {
++      caps = GST_BASE_SRC_CLASS (parent_class)->fixate (basesrc, caps);
++      GST_DEBUG_OBJECT (basesrc, "fixated to: %" GST_PTR_FORMAT, caps);
++
++      if (gst_caps_is_any (caps)) {
++        /* hmm, still anything, so element can do anything and
++         * nego is not needed */
++        result = TRUE;
++      } else if (gst_caps_is_fixed (caps)) {
++        /* yay, fixed caps, use those then */
++        result = gst_pulsedirectsrc_create_stream (pulsesrc, &caps, NULL);
++        if (result)
++          result = gst_base_src_set_caps (basesrc, caps);
+       }
+-      gst_caps_unref (caps);
+     }
++    gst_caps_unref (caps);
+   }
+ 
+   return result;
+@@ -1689,8 +1636,10 @@ gst_pulsedirectsrc_prepare (GstPulseDirectSrc * pulsesrc,
+   wanted.prebuf = -1;
+   wanted.minreq = -1;
+ 
+-  /* TODO fragsize should be user defined for now going with 4k buffer */
+-  wanted.fragsize = 4096;
++  /* TODO fragsize is user defined */
++  wanted.fragsize =
++      (pulsesrc->rate * spec->info.bpf * pulsesrc->capture_interval) /
++      GST_MSECOND;
+ 
+   GST_INFO_OBJECT (pulsesrc, "maxlength: %d", wanted.maxlength);
+   GST_INFO_OBJECT (pulsesrc, "tlength:   %d", wanted.tlength);
+@@ -1795,10 +1744,20 @@ gst_pulsedirectsrc_setcaps (GstBaseSrc * bsrc, GstCaps * caps)
+ 
+   memset (&new_spec, 0, sizeof (GstAudioRingBufferSpec));
+ 
+-  if (!pulsesrc->non_pcm)
+-    gst_pulsedirectsrc_parse_caps (&new_spec, caps);
++  result = gst_pulsedirectsrc_parse_caps (&new_spec, caps);
++  if (!result) {
++    GST_DEBUG_OBJECT (pulsesrc, " setting caps : %" GST_PTR_FORMAT " failed",
++        caps);
++    return result;
++  }
++
+   result = gst_pulsedirectsrc_prepare (pulsesrc, &new_spec);
+ 
++  if (!result) {
++    GST_DEBUG_OBJECT (pulsesrc, " prepare failed ");
++    return result;
++  }
++
+   return result;
+ }
+ 
+@@ -1827,7 +1786,7 @@ gst_pulsedirectsrc_create (GstBaseSrc * bsrc, guint64 offset, guint length,
+   gint bpf, rate;
+   size_t read_length;
+   const void *read_data = NULL;
+-  GstClockTime *timestamp;
++  GstClockTime ts;
+   GstClockTime now = GST_CLOCK_TIME_NONE;
+   GstClockTime base_time;
+ 
+@@ -1868,6 +1827,11 @@ gst_pulsedirectsrc_create (GstBaseSrc * bsrc, guint64 offset, guint length,
+               pulsesrc->read_buffer_length);
+         } else {
+           /* TODO: peek with timestamps */
++          if (pa_stream_peek_ts (pulsesrc->stream, &pulsesrc->read_buffer,
++                  &pulsesrc->read_buffer_length, &ts) < 0)
++            goto peek_failed;
++          GST_LOG_OBJECT (pulsesrc, " Peeked with ts length : %u ",
++              pulsesrc->read_buffer_length);
+         }
+ 
+         GST_LOG_OBJECT (pulsesrc, "have data of %" G_GSIZE_FORMAT " bytes",
+@@ -1910,26 +1874,12 @@ gst_pulsedirectsrc_create (GstBaseSrc * bsrc, guint64 offset, guint length,
+ 
+   }
+ 
+-  /* TODO: Time stamp support */
+-
+-#if CUSTOM_TIMESTAMP
+-  base_time = GST_ELEMENT_CAST (bsrc)->base_time;
+-  now = gst_clock_get_time (GST_ELEMENT_CLOCK (bsrc));
+-  GstClockTime running_time = GST_CLOCK_TIME_NONE;
+-  running_time = now - base_time;
+-  GST_LOG_OBJECT (bsrc,
+-      "base_time: %" GST_TIME_FORMAT ", now %" GST_TIME_FORMAT
+-      ", running_time %" GST_TIME_FORMAT, GST_TIME_ARGS (base_time),
+-      GST_TIME_ARGS (now), GST_TIME_ARGS (running_time));
+-  GST_DEBUG_OBJECT (pulsesrc, "buffer size to timestamp %d", info.size);
+-
+-  GST_BUFFER_TIMESTAMP (buf) = running_time;
+-  GST_BUFFER_DTS (buf) = running_time;
+-  GST_BUFFER_DURATION (buf) = 32000000;
+-  GstClockTime ts = GST_BUFFER_TIMESTAMP (buf);
+-  GST_DEBUG_OBJECT (bsrc, "timestamp in pulsedirectsrc : %" GST_TIME_FORMAT,
+-      GST_TIME_ARGS (ts));
+-#endif
++  if (pulsesrc->timestamp) {
++    /* Temporary change until DSP supports delay setting */
++    GST_BUFFER_TIMESTAMP (buf) = ts + 300000000;
++    GST_DEBUG_OBJECT (bsrc, "timestamp in pulsedirectsrc : %" GST_TIME_FORMAT,
++        GST_TIME_ARGS (ts));
++  }
+ 
+   *outbuf = buf;
+   pa_threaded_mainloop_unlock (pulsesrc->mainloop);
+diff --git a/ext/pulse/pulsedirectsrc.h b/ext/pulse/pulsedirectsrc.h
+index eefb0b6..0c78d93 100644
+--- a/ext/pulse/pulsedirectsrc.h
++++ b/ext/pulse/pulsedirectsrc.h
+@@ -53,11 +53,9 @@ typedef struct _GstPulseDirectSrcClass GstPulseDirectSrcClass;
+ struct _GstPulseDirectSrc
+ {
+   GstBaseSrc basesrc;
+-
+   gchar *server, *device, *client_name, *encoding_format;
+ 
+   pa_threaded_mainloop *mainloop;
+-
+   pa_context *context;
+   pa_stream *stream;
+   guint32 source_output_idx;
+@@ -66,7 +64,6 @@ struct _GstPulseDirectSrc
+ 
+   const void *read_buffer;
+   size_t read_buffer_length;
+-
+   gchar *device_description;
+ 
+   gdouble volume;
+@@ -85,8 +82,11 @@ struct _GstPulseDirectSrc
+   GstClock *clock;
+   gboolean provide_clock;
+   gboolean timestamp;
+-  gboolean non_pcm;
+ 
++  pa_format_info *format;
++  guint rate;
++  guint channels;
++  GstClockTime capture_interval;
+ };
+ 
+ struct _GstPulseDirectSrcClass
+@@ -102,6 +102,7 @@ GType gst_pulsedirectsrc_get_type (void);
+   _PULSE_CAPS_AC3 \
+   _PULSE_CAPS_AAC \
+   _PULSE_CAPS_DSD \
++  _PULSE_CAPS_UNKNOWN_IEC61937 \
+ 
+ G_END_DECLS
+ #endif /* __GST_PULSEDIRECTSRC_H__ */
+diff --git a/ext/pulse/pulseutil.c b/ext/pulse/pulseutil.c
+index fda5f04..9f8307d 100644
+--- a/ext/pulse/pulseutil.c
++++ b/ext/pulse/pulseutil.c
+@@ -24,7 +24,6 @@
+ #endif
+ 
+ #include <gst/audio/audio.h>
+-#include <gst/audio/gstaudioringbuffer.h>
+ 
+ #include "pulseutil.h"
+ 
+@@ -231,7 +230,8 @@ gst_pulse_fill_sample_spec (GstAudioRingBufferSpec * spec, pa_sample_spec * ss)
+   } else if (spec->type == GST_AUDIO_RING_BUFFER_FORMAT_TYPE_A_LAW) {
+     ss->format = PA_SAMPLE_ALAW;
+   } else {
+-    if (!gstaudioformat_to_pasampleformat (GST_AUDIO_INFO_FORMAT (&spec->info), &ss->format))
++    if (!gstaudioformat_to_pasampleformat (GST_AUDIO_INFO_FORMAT (&spec->info),
++            &ss->format))
+       return FALSE;
+   }
+ 
+@@ -252,19 +252,30 @@ gst_pulse_fill_format_info (GstAudioRingBufferSpec * spec, pa_format_info ** f,
+   pa_sample_format_t sf = PA_SAMPLE_INVALID;
+   GstAudioInfo *ainfo = &spec->info;
+   GstStructure *structure;
+-  GstCaps * caps;
+ 
+   format = pa_format_info_new ();
+-  if(spec->type == GST_AUDIO_RING_BUFFER_FORMAT_TYPE_DSD) {
+-     format->encoding = PA_ENCODING_DSD;
+-     gint dsdtype, channels;
+-     //gst_audio_ring_buffer_parse_caps (spec, caps);
+-     structure = gst_caps_get_structure (spec->caps, 0);
+-     if (gst_structure_get_int (structure, "dsd-type", &dsdtype))
+-     {
+-         pa_format_info_set_prop_int(format, "dsd-type", dsdtype);
+-     }
+-
++  if (spec->type == GST_AUDIO_RING_BUFFER_FORMAT_TYPE_DSD) {
++    format->encoding = PA_ENCODING_DSD;
++
++    gint dsdtype, capture_freq;
++    gboolean is_non_native = FALSE;
++    structure = gst_caps_get_structure (spec->caps, 0);
++
++    if (gst_structure_get_boolean (structure, "non-native",
++            &is_non_native) == TRUE) {
++      if (gst_structure_get_int (structure, "capture-frequency",
++              &capture_freq) == TRUE) {
++        if (is_non_native) {
++          pa_format_info_set_rate (format, capture_freq);
++        } else {
++          pa_format_info_set_rate (format, GST_AUDIO_INFO_RATE (&spec->info));
++        }
++        pa_format_info_set_channels (format,
++            GST_AUDIO_INFO_CHANNELS (&spec->info));
++        gst_structure_get_int(structure, "dsd-type", &dsdtype);
++        pa_format_info_set_prop_int (format, "dsd-type", dsdtype);
++      }
++    }
+   } else if (spec->type == GST_AUDIO_RING_BUFFER_FORMAT_TYPE_MU_LAW) {
+     format->encoding = PA_ENCODING_PCM;
+     sf = PA_SAMPLE_ULAW;
+@@ -327,7 +338,7 @@ gst_pulse_fill_format_info (GstAudioRingBufferSpec * spec, pa_format_info ** f,
+     format->encoding = PA_ENCODING_AAC;
+     pa_format_info_set_prop_string (format, "stream-format", "raw");
+ #endif
+-  }else{
++  } else {
+     goto fail;
+   }
+ 
+@@ -455,8 +466,8 @@ gst_pulse_gst_to_channel_map (pa_channel_map * map,
+ }
+ 
+ GstAudioRingBufferSpec *
+-gst_pulse_channel_map_to_gst (const pa_channel_map * map,
+-    GstAudioRingBufferSpec * spec)
++gst_pulse_channel_map_to_gst (const pa_channel_map *
++    map, GstAudioRingBufferSpec * spec)
+ {
+   gint i, j;
+   gboolean invalid = FALSE;
+@@ -690,10 +701,9 @@ gst_pulse_format_info_to_caps (pa_format_info * format)
+ #endif
+ 
+     case PA_ENCODING_DSD:
+-      GST_WARNING ("Found a PA format with DSD");
+       ret = gst_caps_from_string (_PULSE_CAPS_DSD);
+       if (gst_pulse_format_info_int_prop_to_value (format, "dsd-type", &v))
+-          gst_caps_set_value (ret, "dsd-type", &v);
++        gst_caps_set_value (ret, "dsd-type", &v);
+ 
+       g_value_unset (&v);
+       break;
+@@ -708,8 +718,8 @@ gst_pulse_format_info_to_caps (pa_format_info * format)
+ 
+   g_value_unset (&v);
+ 
+-  if (gst_pulse_format_info_int_prop_to_value (format, PA_PROP_FORMAT_CHANNELS,
+-          &v))
++  if (gst_pulse_format_info_int_prop_to_value (format,
++          PA_PROP_FORMAT_CHANNELS, &v))
+     gst_caps_set_value (ret, "channels", &v);
+ 
+   if (pa_format_info_get_prop_int (format, PA_PROP_FORMAT_CHANNELS,
+-- 
+2.21.0
+
