@@ -1,0 +1,310 @@
+From d1acfeadf1e216a4738f88a14765cbb4ce96edd3 Mon Sep 17 00:00:00 2001
+From: Santhosh S <sants@codeaurora.org>
+Date: Fri, 10 Jan 2020 12:08:52 +0530
+Subject: [PATCH] pulsedirectsink : Update for TTP handling
+
+- Use gst_pulsedirectsink_set_corked as async or sync call
+- If timestamps are enabled uncork the stream after you write
+  the first sample
+- Use tlength, minreq, prebuf to set total sink latency in
+  milliseconds
+- Use the peer channel mask for PA client connection
+- Check the stream state when corking
+- Sink chunks are frame aligned and pegged at 64K per write
+  along with ensuring minimum chunk of 5ms per write
+---
+ ext/pulse/pulsedirectsink.c | 160 +++++++++++++++++++++++++++++++-----
+ 1 file changed, 140 insertions(+), 20 deletions(-)
+
+diff --git a/ext/pulse/pulsedirectsink.c b/ext/pulse/pulsedirectsink.c
+index 545ef99..471274b 100644
+--- a/ext/pulse/pulsedirectsink.c
++++ b/ext/pulse/pulsedirectsink.c
+@@ -47,11 +47,14 @@ GST_DEBUG_CATEGORY_EXTERN (pulse_debug);
+ #define DEFAULT_SERVER          NULL
+ #define DEFAULT_DEVICE          NULL
+ #define DEFAULT_TIMESTAMP       FALSE
+-#define DEFAULT_TLENGTH         -1
+-#define DEFAULT_MINREQ          -1
++#define DEFAULT_TLENGTH         40
++#define DEFAULT_MINREQ          1
+ #define DEFAULT_MAXLENGTH       -1
+-#define DEFAULT_PREBUF          -1
++#define DEFAULT_PREBUF          1
+ #define DEFAULT_PROVIDE_CLOCK   TRUE
++#define MAX_WRITE_SIZE          48*1024
++#define CONTEXT_OK(c) ((c) && PA_CONTEXT_IS_GOOD (pa_context_get_state ((c))))
++#define STREAM_OK(s) ((s) && PA_STREAM_IS_GOOD (pa_stream_get_state ((s))))
+ 
+ enum
+ {
+@@ -155,13 +158,13 @@ gst_pulsedirectsink_class_init (GstPulseDirectSinkClass * klass)
+ 
+   g_object_class_install_property (gobject_class, PROP_TLENGTH,
+       g_param_spec_uint ("tlength", "Target length",
+-          "The target buffer level (total latency) to request (in bytes)",
++          "The target buffer level (total latency) to request (in milliseconds)",
+           0, G_MAXUINT32, DEFAULT_TLENGTH,
+           G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS));
+ 
+   g_object_class_install_property (gobject_class, PROP_MINREQ,
+       g_param_spec_uint ("minreq", "Minmum request size",
+-          "The minmum amount of data that server will request (in bytes)",
++          "The minmum amount of data that server will request (in milliseconds)",
+           0, G_MAXUINT32, DEFAULT_MINREQ,
+           G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS));
+ 
+@@ -173,7 +176,7 @@ gst_pulsedirectsink_class_init (GstPulseDirectSinkClass * klass)
+ 
+   g_object_class_install_property (gobject_class, PROP_PREBUF,
+       g_param_spec_uint ("prebuf", "Prebuffering length",
+-          "Minimum amount of data required for playback to start (in bytes)",
++          "Minimum amount of data required for playback to start (in milliseconds)",
+           0, G_MAXUINT32, DEFAULT_PREBUF,
+           G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS));
+ 
+@@ -386,10 +389,17 @@ gst_pulsedirectsink_stream_success_cb (pa_stream * s, int success,
+ 
+ /* Called with the mainloop locked */
+ static void
+-gst_pulsedirectsink_set_corked (GstPulseDirectSink * psink, gboolean corked)
++gst_pulsedirectsink_set_corked (GstPulseDirectSink * psink, gboolean corked,
++    gboolean wait)
+ {
+   pa_operation *o;
+ 
++  if (!CONTEXT_OK (psink->context))
++    goto cork_failed;
++
++  if (!STREAM_OK (psink->stream))
++    goto cork_failed;
++
+   if (psink->corked == corked)
+     return;
+ 
+@@ -399,7 +409,7 @@ gst_pulsedirectsink_set_corked (GstPulseDirectSink * psink, gboolean corked)
+               gst_pulsedirectsink_stream_success_cb, psink)))
+     goto cork_failed;
+ 
+-  while (pa_operation_get_state (o) == PA_OPERATION_RUNNING) {
++  while (wait && pa_operation_get_state (o) == PA_OPERATION_RUNNING) {
+     pa_threaded_mainloop_wait (psink->mainloop);
+   }
+ 
+@@ -463,7 +473,7 @@ gst_pulsedirectsink_change_state (GstElement * element,
+   switch (transition) {
+     case GST_STATE_CHANGE_PLAYING_TO_PAUSED:
+       pa_threaded_mainloop_lock (psink->mainloop);
+-      gst_pulsedirectsink_set_corked (psink, TRUE);
++      gst_pulsedirectsink_set_corked (psink, TRUE, TRUE);
+       pa_threaded_mainloop_unlock (psink->mainloop);
+       break;
+ 
+@@ -563,6 +573,8 @@ gst_pulsedirectsink_render (GstBaseSink * bsink, GstBuffer * buf)
+   gst_buffer_map (buf, &info, GST_MAP_READ);
+ 
+   GST_LOG_OBJECT (psink, "Writing %" G_GSIZE_FORMAT " bytes", info.size);
++  GST_DEBUG_OBJECT (psink, "timestamp in pulsedirectsink : %" GST_TIME_FORMAT,
++      GST_TIME_ARGS (buf->pts));
+ 
+   pa_threaded_mainloop_lock (psink->mainloop);
+ 
+@@ -582,7 +594,13 @@ gst_pulsedirectsink_render (GstBaseSink * bsink, GstBuffer * buf)
+ 
+     if (psink->corked) {
+       /* We were corked, but the buffer is now full, so let's uncork */
+-      gst_pulsedirectsink_set_corked (psink, FALSE);
++      gst_pulsedirectsink_set_corked (psink, FALSE, TRUE);
++      /* Since uncorking might have consumed some (if not all) the data,
++       * check the space again */
++      if ((available = pa_stream_writable_size (psink->stream)) < 0)
++        goto writable_size_failed;
++      if (available > 0)
++        break;
+     }
+ 
+     GST_LOG_OBJECT (psink, "Waiting for space, available = %" G_GSIZE_FORMAT,
+@@ -615,9 +633,97 @@ gst_pulsedirectsink_render (GstBaseSink * bsink, GstBuffer * buf)
+   } else {
+     /* In timestamp/compressed mode, send the data as-is to the sink and hope
+      * for the best */
+-    pa_stream_write_ts (psink->stream, info.data, info.size, NULL, 0,
+-        PA_SEEK_RELATIVE, GST_BUFFER_PTS (buf), GST_BUFFER_DURATION (buf),
+-        GST_BUFFER_IS_DISCONT (buf) ? PA_BUFFER_DISCONT : PA_BUFFER_NOFLAGS);
++    if (info.size > MAX_WRITE_SIZE) {
++      // max num of samples per write is
++      guint max_samples = MAX_WRITE_SIZE / psink->bpf;
++      // min chunk size per write should be atleast 5 ms samples
++      guint min_samples = psink->rate * 5 / 1000;
++      GST_DEBUG_OBJECT (psink, " max_samples : %d, min_samples = %d",
++          max_samples, min_samples);
++      gsize predicted_last_chunk_size =
++          (info.size % (max_samples * psink->bpf));
++      guint num_chunks = (info.size / (max_samples * psink->bpf));
++      GST_DEBUG_OBJECT (psink, " predicted_last_chunk_size = %" G_GSIZE_FORMAT,
++          predicted_last_chunk_size);
++      GstMapInfo chunk_info;
++      GstBuffer *split_buff;
++      guint i = 0;
++      GstClockTime duration;
++      GstClockTime chunk_pts = GST_BUFFER_PTS (buf);
++
++      for (; i < (num_chunks - 1); i++) {
++        split_buff =
++            gst_buffer_copy_region (buf, GST_BUFFER_COPY_ALL,
++            i * max_samples * psink->bpf, max_samples * psink->bpf);
++        gst_buffer_map (split_buff, &chunk_info, GST_MAP_READ);
++        duration = (max_samples * GST_SECOND) / psink->rate;
++        pa_stream_write_ts (psink->stream, chunk_info.data, chunk_info.size,
++            NULL, 0, PA_SEEK_RELATIVE,
++            chunk_pts, duration, (i == 0
++                && GST_BUFFER_IS_DISCONT (buf)) ? PA_BUFFER_DISCONT :
++            PA_BUFFER_NOFLAGS);
++        GST_DEBUG_OBJECT (psink,
++            "split chuck pts : %" GST_TIME_FORMAT ", duration %" GST_TIME_FORMAT
++            " size : %" G_GSIZE_FORMAT, GST_TIME_ARGS (chunk_pts),
++            GST_TIME_ARGS (duration), chunk_info.size);
++        gst_buffer_unmap (split_buff, &chunk_info);
++        chunk_pts += duration;
++      }
++
++      if (predicted_last_chunk_size
++          && predicted_last_chunk_size / psink->bpf < min_samples) {
++        predicted_last_chunk_size = min_samples * psink->bpf;
++      }
++      gsize pre_last_chunk_len =
++          info.size - (i * max_samples * psink->bpf) -
++          predicted_last_chunk_size;
++
++      split_buff =
++          gst_buffer_copy_region (buf, GST_BUFFER_COPY_ALL,
++          i * max_samples * psink->bpf, pre_last_chunk_len);
++      gst_buffer_map (split_buff, &chunk_info, GST_MAP_READ);
++      duration = (pre_last_chunk_len * GST_SECOND) / (psink->rate * psink->bpf);
++      pa_stream_write_ts (psink->stream, chunk_info.data,
++          chunk_info.size, NULL, 0, PA_SEEK_RELATIVE,
++          chunk_pts, duration, (i == 0
++              && GST_BUFFER_IS_DISCONT (buf)) ? PA_BUFFER_DISCONT :
++          PA_BUFFER_NOFLAGS);
++      GST_DEBUG_OBJECT (psink,
++          "pre chuck pts : %" GST_TIME_FORMAT ", duration %" GST_TIME_FORMAT
++          " size : %" G_GSIZE_FORMAT, GST_TIME_ARGS (chunk_pts),
++          GST_TIME_ARGS (duration), chunk_info.size);
++      gst_buffer_unmap (split_buff, &chunk_info);
++      chunk_pts += duration;
++
++      if (predicted_last_chunk_size) {
++        split_buff =
++            gst_buffer_copy_region (buf, GST_BUFFER_COPY_ALL,
++            info.size - predicted_last_chunk_size, predicted_last_chunk_size);
++        gst_buffer_map (split_buff, &chunk_info, GST_MAP_READ);
++        duration =
++            (predicted_last_chunk_size * GST_SECOND) / (psink->rate *
++            psink->bpf);
++        pa_stream_write_ts (psink->stream, chunk_info.data, chunk_info.size,
++            NULL, 0, PA_SEEK_RELATIVE, chunk_pts, duration, PA_BUFFER_NOFLAGS);
++        GST_DEBUG_OBJECT (psink,
++            "post chuck pts : %" GST_TIME_FORMAT ", duration %" GST_TIME_FORMAT
++            " size : %" G_GSIZE_FORMAT, GST_TIME_ARGS (chunk_pts),
++            GST_TIME_ARGS (duration), chunk_info.size);
++        gst_buffer_unmap (split_buff, &chunk_info);
++      }
++    } else {
++      pa_stream_write_ts (psink->stream, info.data, info.size, NULL, 0,
++          PA_SEEK_RELATIVE, GST_BUFFER_PTS (buf), GST_BUFFER_DURATION (buf),
++          GST_BUFFER_IS_DISCONT (buf) ? PA_BUFFER_DISCONT : PA_BUFFER_NOFLAGS);
++    }
++  }
++
++  if (psink->timestamp) {
++    if (psink->corked) {
++      GST_LOG_OBJECT (psink, "uncorking");
++      gst_pulsedirectsink_set_corked (psink, FALSE, FALSE);
++      psink->corked = FALSE;
++    }
+   }
+ 
+   ret = GST_FLOW_OK;
+@@ -1047,7 +1153,7 @@ gst_pulsedirectsink_parse_caps (GstAudioRingBufferSpec * spec, GstCaps * caps)
+ 
+     info.rate = rate;
+     info.channels = channels;
+-  }else if (g_str_equal (format, "audio/x-dsd")) {
++  } else if (g_str_equal (format, "audio/x-dsd")) {
+     gint rate, channels;
+     spec->type = GST_AUDIO_RING_BUFFER_FORMAT_TYPE_DSD;
+     if (!gst_structure_get_int (structure, "rate", &rate))
+@@ -1056,7 +1162,7 @@ gst_pulsedirectsink_parse_caps (GstAudioRingBufferSpec * spec, GstCaps * caps)
+       goto parse_error;
+     info.rate = rate;
+     info.channels = channels;
+-   } else {
++  } else {
+     /* There should be no other format we support as of now */
+     g_assert_not_reached ();
+   }
+@@ -1112,6 +1218,7 @@ gst_pulsedirectsink_create_stream (GstPulseDirectSink * psink)
+   pa_buffer_attr wanted;
+   pa_proplist *proplist = NULL;
+   const gchar *name;
++  pa_channel_map channel_map;
+ 
+   pa_threaded_mainloop_lock (psink->mainloop);
+ 
+@@ -1140,6 +1247,14 @@ gst_pulsedirectsink_create_stream (GstPulseDirectSink * psink)
+           FALSE))
+     GST_LOG_OBJECT (psink, "Could not determine format");
+ 
++  if (gst_pulse_gst_to_channel_map (&channel_map, &spec)) {
++    GST_LOG_OBJECT (psink, "Setting channel map");
++    char arry[512];
++    pa_format_info_set_channel_map (psink->format, &channel_map);
++    char *chnl_map = pa_channel_map_snprint (arry, 512, &channel_map);
++    GST_LOG_OBJECT (psink, "channel map %s", chnl_map);
++  }
++
+   formats[0] = psink->format;
+ 
+   if (psink->properties)
+@@ -1169,12 +1284,18 @@ gst_pulsedirectsink_create_stream (GstPulseDirectSink * psink)
+       PA_STREAM_AUTO_TIMING_UPDATE | PA_STREAM_INTERPOLATE_TIMING;
+   psink->corked = TRUE;
+ 
++  psink->bpf = GST_AUDIO_INFO_BPF (&spec.info);
++
+   memset (&wanted, 0, sizeof (wanted));
+-  wanted.tlength = psink->tlength;
++  wanted.tlength = ((psink->tlength * psink->rate * psink->bpf) / 1000);
+   wanted.maxlength = psink->maxlength;
+-  wanted.prebuf = psink->prebuf;
+-  wanted.minreq = psink->minreq;
++  wanted.prebuf = ((psink->prebuf * psink->rate * psink->bpf) / 1000);
++  wanted.minreq = ((psink->minreq * psink->rate * psink->bpf) / 1000);
+ 
++  GST_INFO_OBJECT (psink, "maxlength: %d", wanted.maxlength);
++  GST_INFO_OBJECT (psink, "tlength:   %d", wanted.tlength);
++  GST_INFO_OBJECT (psink, "prebuf:    %d", wanted.prebuf);
++  GST_INFO_OBJECT (psink, "minreq:    %d", wanted.minreq);
+   /* try to connect now */
+   GST_DEBUG_OBJECT (psink, "connect for playback to device %s",
+       GST_STR_NULL (psink->device));
+@@ -1196,7 +1317,6 @@ gst_pulsedirectsink_create_stream (GstPulseDirectSink * psink)
+   pa_threaded_mainloop_unlock (psink->mainloop);
+ 
+   psink->compressed = pa_format_info_is_compressed (psink->format);
+-  psink->bpf = GST_AUDIO_INFO_BPF (&spec.info);
+ 
+   if (proplist)
+     pa_proplist_free (proplist);
+@@ -1344,7 +1464,7 @@ gst_pulsedirectsink_wait_event (GstBaseSink * bsink, GstEvent * event)
+ 
+       pa_threaded_mainloop_lock (psink->mainloop);
+ 
+-      gst_pulsedirectsink_set_corked (psink, FALSE);
++      gst_pulsedirectsink_set_corked (psink, FALSE, TRUE);
+ 
+       o = pa_stream_trigger (psink->stream,
+           gst_pulsedirectsink_stream_success_cb, psink);
+-- 
+2.21.0
+
