@@ -17,6 +17,7 @@ SRC_URI_append = " \
   file://0001-pulse-Add-a-pulsedirectsrc-without-audioringbuffer.patch \
   file://0001-Adding-dsd-stream-native-playback-support-in-gst-pul.patch \
   file://0001-pulsedirectsrc-Support-added-to-handle-TTP.patch \
+  file://0001-pulsedirectsink-Update-for-TTP-handling.patch \
 "
 
 SRC_URI[pulsesink-null-caps.md5] = "9db41a6c98cb66a040bcbc5400beb94e"
