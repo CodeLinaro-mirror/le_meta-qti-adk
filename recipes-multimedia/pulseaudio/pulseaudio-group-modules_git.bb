@@ -13,8 +13,8 @@ SRC_URI = "\
 SRC_DIR = "${WORKSPACE}/external/pulseaudio/src/modules/group-modules"
 S = "${WORKDIR}/group-modules"
 
-DEPENDS = "pulseaudio"
-RDEPENDS_${PN} += "pulseaudio-server"
+DEPENDS = "pulseaudio adk-config adk-message-service"
+RDEPENDS_${PN} += "pulseaudio-server adk-message-service"
 
 EXTRA_OECMAKE += "-DCMAKE_SYSROOT=${RECIPE_SYSROOT}"
 
