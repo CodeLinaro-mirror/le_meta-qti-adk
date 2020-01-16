@@ -2,7 +2,7 @@ DESCRIPTION = "QTI Voice UI Framework"
 LICENSE = "BSD-3-Clause"
 LIC_FILES_CHKSUM = "file://${COREBASE}/meta/files/common-licenses/${LICENSE};md5=550794465ba0ec5312d6919e203a55f9"
 
-PR = "r24"
+PR = "r25"
 WORKSPACE_VUIFWORKDIR = "adk-voice-ui-framework"
 
 FILESPATH_prepend = "${WORKSPACE}/vendor/qcom/opensource:"
@@ -68,13 +68,14 @@ EXTRA_OECMAKE += "-DGSTREAMER_MEDIA_PLAYER=ON \
 
 python __anonymous() {
 	ws = d.getVar('WORKSPACE', True)
-	rd = d.getVar('EXTRA_OECMAKE', True)
+
 
  	# Include AVS_WWE FLAG only if AVS WWE lib and .h fle is present (lib must be obtained from Amazon)
 	header_path_avs_wwe = ws + '/vendor/qcom/opensource/adk-voice-ui-framework/VoiceUIFramework/Wakeword/include/Wakeword/AVS_WWE/pryon_lite.h'
-
+	
+	rd = d.getVar('EXTRA_OECMAKE', True)
 	if os.path.isfile(header_path_avs_wwe):
-		lib_path_avs_wwe = ws + '/vendor/qcom/opensource/adk-voice-ui-framework/VoiceUIFramework/Wakeword/lib/avs/libpryon_lite.so.1.13'
+		lib_path_avs_wwe = ws + '/vendor/qcom/opensource/adk-voice-ui-framework/VoiceUIFramework/Wakeword/lib/avs/libpryon_lite.so.2.2'
 		if os.path.isfile(lib_path_avs_wwe):
 			d.setVar('EXTRA_OECMAKE', rd + " -DBUILD_AVS_WWE=1" )
 		else:
@@ -96,15 +97,26 @@ python __anonymous() {
 		else:
 			dspc_headers_exist = False
 			break
-
+	rd = d.getVar('EXTRA_OECMAKE', True)
 	if dspc_lib_exist and dspc_headers_exist:
-		# Include SENSORY FLAG only if SENSORY lib is present (lib must be obtained from SENSORY)
-		lib_path_sensory = ws + '/vendor/qcom/opensource/adk-voice-ui-framework/VoiceUIFramework/Wakeword/lib/sensory/libsnsr.a'
-		header_path_sensory = ws + '/vendor/qcom/opensource/adk-voice-ui-framework/VoiceUIFramework/Wakeword/include/Wakeword/Sensory/snsr.h'
+		d.setVar('EXTRA_OECMAKE', rd + " -DBUILD_DSPC_CLIENT=1" )
+	else:
+		d.setVar('EXTRA_OECMAKE', rd + " -DBUILD_DSPC_CLIENT=0" )
+	
+	
+	# Include SENSORY FLAG only if SENSORY lib is present (lib must be obtained from SENSORY)
+	header_path_sensory = ws + '/vendor/qcom/opensource/adk-voice-ui-framework/VoiceUIFramework/Wakeword/include/Wakeword/Sensory/snsr.h'
 
-		if os.path.isfile(lib_path_sensory) and os.path.isfile(header_path_sensory):
-			rd = d.getVar('EXTRA_OECMAKE', True)
-			d.setVar('EXTRA_OECMAKE', rd + " -DBUILD_DSPC_CLIENT=1 -DBUILD_SENSORY_CLIENT=1" )
+	rd = d.getVar('EXTRA_OECMAKE', True)
+	if os.path.isfile(header_path_sensory):
+		lib_path_sensory = ws + '/vendor/qcom/opensource/adk-voice-ui-framework/VoiceUIFramework/Wakeword/lib/sensory/libsnsr.a'
+		if os.path.isfile(lib_path_sensory):
+			d.setVar('EXTRA_OECMAKE', rd + " -DBUILD_SENSORY_CLIENT=1" )
+		else:
+			d.setVar('EXTRA_OECMAKE', rd + " -DBUILD_SENSORY_CLIENT=0" )
+	else:
+		d.setVar('EXTRA_OECMAKE', rd + " -DBUILD_SENSORY_CLIENT=0" )
+		
 }
 
 #Allow packaging unversioned libraries 
@@ -135,9 +147,8 @@ do_install_append() {
 		    install -m 0644 ${WORKDIR}/sdk_setup/full/avs/alexa_gmm_VT_up40.uim ${D}${userfsdatadir}/voice-ui-framework
 		    install -m 0644 ${WORKDIR}/sdk_setup/full/avs/voice_prompts/Alexa_*.mp3 ${D}${datadir}/sounds/vipertooth
  		    install -m 0644 ${WORKDIR}/sdk_setup/full/avs/sm3_gmm_0703_cnn_jan08_Alexa.uim ${D}${userfsdatadir}/voice-ui-framework
-		    install -m 0644 ${WORKDIR}/adk-voice-ui-framework/VoiceUIFramework/Wakeword/lib/avs/libpryon_lite.so.1.13 ${D}/${libdir}
-		    #install -m 0644 ${WORKDIR}/adk-voice-ui-framework/VoiceUIFramework/Wakeword/lib/avs/libpryon_lite.so ${D}/${libdir}
-		    #install -m 0644 ${WORKDIR}/sdk_setup/full/avs/WWE/D.en-US.alexa.bin ${D}${userfsdatadir}/voice-ui-framework
+		    install -m 0644 ${WORKDIR}/adk-voice-ui-framework/VoiceUIFramework/Wakeword/lib/avs/libpryon_lite.so.2.2 ${D}/${libdir}
+		    install -m 0644 ${WORKDIR}/sdk_setup/full/avs/WWE/D.en-US.alexa.bin ${D}${userfsdatadir}/voice-ui-framework
 		fi
 		if ${@bb.utils.contains('EXTRA_OECMAKE', '-DBUILD_AVS_WWE=0', 'true', 'false', d)}; then
 		    install -m 0644 ${WORKDIR}/sdk_setup/full/avs/alexa_gmm_VT_up40.uim ${D}${userfsdatadir}/voice-ui-framework
