@@ -8,6 +8,3 @@ Restart=on-failure
 RestartSec=10
 EnvironmentFile=/tmp/dbus-session
 ExecStart=/usr/bin/VoiceUISampleApp
-
-[Install]
-WantedBy=multi-user.target

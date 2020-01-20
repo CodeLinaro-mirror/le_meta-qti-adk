@@ -17,9 +17,5 @@ RDEPENDS_${PN} = "protobuf"
 SOLIBS = ".so"
 FILES_SOLIBSDEV = ""
 
-do_compile_append() {
-    ${SRC_DIR}/process_proto.sh ${SRC_DIR}/adk_message ${SRC_DIR}/messages
-}
-
 inherit cmake pkgconfig systemd
 

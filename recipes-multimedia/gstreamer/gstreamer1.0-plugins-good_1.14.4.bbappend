@@ -12,8 +12,10 @@ SRC_URI_append = " \
   file://0001-pulsedirectsink_1.14.4.patch \
   https://source.codeaurora.org/quic/le/gstreamer/gst-plugins-good/patch/?id=f0bdec32c1e8c4d67b0a8a0414900f2e1061740c;downloadfilename=f0bdec32c1e8c4d67b0a8a0414900f2e1061740c.patch;name=pulsesink-null-caps \
   file://0001-add-support-to-set-prebuf-in-properties.patch \
+  file://0008-pulse-Add-channel-mapping-for-newly-added-positions.patch \
   file://0001-gstreamer1.0-plugins-good-Adding-dsd-compressed-playback.patch \
   file://0001-pulse-Add-a-pulsedirectsrc-without-audioringbuffer.patch \
+  file://0001-Adding-dsd-stream-native-playback-support-in-gst-pul.patch \
 "
 
 SRC_URI[pulsesink-null-caps.md5] = "9db41a6c98cb66a040bcbc5400beb94e"
