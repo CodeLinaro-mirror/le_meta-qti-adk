@@ -1,0 +1,146 @@
+#!/bin/sh
+
+ADK_CONFIG=/data/adk.audiomanager.db
+
+DEFAULT_IN_STEREO="front-left,front-right"
+DEFAULT_CHANNEL_COUNT=2
+
+user_channel_list=$DEFAULT_IN_STEREO
+profile_channel_list=$DEFAULT_IN_STEREO
+intra_i2s_channel_list=$DEFAULT_IN_STEREO
+profile_ch_cnt=$DEFAULT_CHANNEL_COUNT
+user_ch_cnt=$DEFAULT_CHANNEL_COUNT
+downmix_master="downmix_proxy"
+
+#By default, zone configuration is disabled
+zone_cfg_enabled="$(adkcfg -f $ADK_CONFIG read audio.manager.enable_zones_cfg 2>/dev/null)"
+if [ "${zone_cfg_enabled:-0}" -ne 1 ]
+then
+	return
+fi
+
+zone_count="$(adkcfg -f $ADK_CONFIG read audio.manager.zones_cnt 2>/dev/null)"
+if [ "$zone_count" -lt 1 ]
+then
+	return
+fi
+
+cnt=1
+while [ $cnt -le "$zone_count" ]; do
+	#IntraI2SZone Channel count and list
+	intra_i2s="$(adkcfg -f $ADK_CONFIG read audio.manager.zone$cnt.intra_i2s 2>/dev/null)"
+
+	if [ "$intra_i2s" -eq 1 ]
+	then
+		downmix_master="offload_dm"
+		intra_i2s_ch_cnt="$(adkcfg -f $ADK_CONFIG read audio.manager.zone$cnt.intra_i2s_ch_cnt 2>/dev/null)"
+		if [ "$intra_i2s_ch_cnt" -ne 0 ]
+		then
+			intra_i2s_channel_list=""
+			map_id=$((intra_i2s_ch_cnt-2))
+			while [ $map_id -lt $intra_i2s_ch_cnt ];do
+				channel="$(adkcfg -f $ADK_CONFIG read audio.manager.zone$cnt.intra_i2s_ch_list.$map_id.intra_i2s_ch_label 2>/dev/null)"
+
+				if [ -z "$intra_i2s_channel_list" ]
+				then
+					intra_i2s_channel_list=$channel
+				else
+					intra_i2s_channel_list=$intra_i2s_channel_list,$channel
+				fi
+				map_id=$((map_id+1))
+			done
+		fi
+	fi
+
+	#Profile Config Channel count and list
+	active_profile="$(adkcfg -f $ADK_CONFIG read  audio.manager.zone$cnt.active_profile_id 2>/dev/null)"
+
+	profile_ch_cnt="$(adkcfg -f $ADK_CONFIG read  "audio.manager.zone$cnt.profile_$active_profile.ch_cnt" 2>/dev/null)"
+
+	if [ "$profile_ch_cnt" -eq 0 ]
+	then
+		profile_ch_cnt=$DEFAULT_CHANNEL_COUNT
+		break
+	fi
+
+	map_id=0
+	while [ $map_id -lt "$profile_ch_cnt" ];do
+		channel="$(adkcfg -f $ADK_CONFIG read "audio.manager.zone$cnt.profile_$active_profile.ch_list.$map_id.ch_label" 2>/dev/null)"
+
+		if [ $map_id -eq 0 ]
+		then
+			profile_channel_list=$channel
+		else
+			profile_channel_list=$profile_channel_list,$channel
+		fi
+
+		map_id=$((map_id+1))
+
+	done
+
+	#User Config Channel count and list
+	active_user="$(adkcfg -f $ADK_CONFIG read "audio.manager.zone$cnt.profile$active_profile.active_user_config_id" 2>/dev/null)"
+
+	if [ "$active_user" -eq 0 ]
+	then
+		user_ch_cnt=$profile_ch_cnt
+		user_channel_list=$profile_channel_list
+	else
+		user_ch_cnt="$(adkcfg -f $ADK_CONFIG read "audio.manager.zone$cnt.profile$active_profile.user_config_$active_user.ch_cnt" 2>/dev/null)"
+
+		if [ "$user_ch_cnt" -eq 0 ]
+		then
+			user_ch_cnt=$DEFAULT_CHANNEL_COUNT
+			break
+		fi
+
+		map_id=0
+		while [ $map_id -lt $user_ch_cnt ];do
+			channel="$(adkcfg -f $ADK_CONFIG read "audio.manager.zone$cnt.profile$active_profile.user_config_$active_user.ch_list.$map_id.ch_label" 2>/dev/null)"
+
+			if [ $map_id -eq 0 ]
+			then
+				user_channel_list=$channel
+			else
+				user_channel_list=$user_channel_list,$channel
+			fi
+			map_id=$((map_id+1))
+		done
+	fi
+
+	cnt=$((cnt+1))
+
+done
+
+# Create offload0-downmix-ttp sink
+create_extern_sink offload_dm "offload0-downmix"
+
+# Create downmix_proxy
+create_sink downmix_proxy "module-null-sink"
+set_sink_param downmix_proxy "channels" "2"
+set_sink_param downmix_proxy "channel_map" "front-left,front-right"
+
+# Create downmix_remap
+create_sink downmix_remap "module-remap-sink"
+set_sink_child downmix_remap "master" $downmix_master
+set_sink_param downmix_remap "remix" "no"
+set_sink_param downmix_remap "channels" "2"
+set_sink_param downmix_remap "master_channel_map" "$intra_i2s_channel_list"
+set_sink_param downmix_remap "channel_map" "front-left,front-right"
+
+# Add downmix_remap to stereo_downmix
+add_sink_child stereo_downmix "downmix_remap"
+
+# Enable stereo_downmix
+remove_sink_child splitter_music bt_proxy_remap
+add_sink_child splitter_music stereo_downmix
+
+# Update user_config_remap config
+set_sink_param user_config_remap "remix" "no"
+set_sink_param user_config_remap "channels" "$user_ch_cnt"
+set_sink_param user_config_remap "channel_map" "$user_channel_list"
+set_sink_param user_config_remap "master_channel_map" "$user_channel_list"
+
+# Update splitter_music config
+set_sink_param splitter_music "channels" "$profile_ch_cnt"
+set_sink_param splitter_music "channel_map" "$profile_channel_list"

@@ -1,0 +1,11 @@
+#!/bin/sh
+
+ADK_CONFIG=/data/adk.audiomanager.db
+
+local compressed_enabled="$(adkcfg -f "$ADK_CONFIG" read mediaplayer.compressed_offload 2>/dev/null)"
+if [ "${compressed_enabled:-0}" -eq 1 ]
+then
+	#compressed offload is enabled, thus disable all other modes
+	echo "Compressed-offload mode enabled"
+	pa_done=1
+fi
