@@ -1,0 +1,27 @@
+From bf93f3c30961ea7c41bbe344ad25caec4c6dbf47 Mon Sep 17 00:00:00 2001
+From: Santhosh S <sants@codeaurora.org>
+Date: Wed, 22 Jan 2020 08:52:04 +0530
+Subject: [PATCH] pulsedirectsrc : Remove 300ms dealy added to offset DSP
+ timestamp
+
+---
+ ext/pulse/pulsedirectsrc.c | 3 +--
+ 1 file changed, 1 insertion(+), 2 deletions(-)
+
+diff --git a/ext/pulse/pulsedirectsrc.c b/ext/pulse/pulsedirectsrc.c
+index 085e7ff..3a5ec6c 100644
+--- a/ext/pulse/pulsedirectsrc.c
++++ b/ext/pulse/pulsedirectsrc.c
+@@ -1875,8 +1875,7 @@ gst_pulsedirectsrc_create (GstBaseSrc * bsrc, guint64 offset, guint length,
+   }
+ 
+   if (pulsesrc->timestamp) {
+-    /* Temporary change until DSP supports delay setting */
+-    GST_BUFFER_TIMESTAMP (buf) = ts + 300000000;
++    GST_BUFFER_TIMESTAMP (buf) = ts;
+     GST_DEBUG_OBJECT (bsrc, "timestamp in pulsedirectsrc : %" GST_TIME_FORMAT,
+         GST_TIME_ARGS (ts));
+   }
+-- 
+2.21.0
+
