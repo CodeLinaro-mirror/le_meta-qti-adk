@@ -136,10 +136,6 @@ set_sink_param downmix_remap "channel_map" "front-left,front-right"
 # Add downmix_remap to stereo_downmix
 add_sink_child stereo_downmix "downmix_remap"
 
-# Enable stereo_downmix
-remove_sink_child splitter_music bt_proxy_remap
-add_sink_child splitter_music stereo_downmix
-
 # Update user_config_remap config
 set_sink_param user_config_remap "remix" "no"
 set_sink_param user_config_remap "channels" "$user_ch_cnt"
