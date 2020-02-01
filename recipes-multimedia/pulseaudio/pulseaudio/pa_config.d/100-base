@@ -2,9 +2,10 @@
 
 ADK_CONFIG=/data/adk.audiomanager.db
 
-#With group_manager is in the graph for TTP, using offload0 will cause a crash (because offload0 will want to use the "pop" function in the sink-input but group_manager only supports "pop_one").
-#Need to re-visit the need of normal mode (offload0). Currently it is always in low-latency mode.
-
+# Need to re-visit the need of normal mode. Since there is no "normal
+# latency" sink with TTP support (no "offload0-ttp" sink), we alway use
+# the low-latency mode.
+#
 #latency_level="$(adkcfg -f $ADK_CONFIG read audio.manager.latency_level 2>/dev/null)"
 #if [ "$latency_level" = "Normal" ]
 #then
@@ -16,14 +17,18 @@ ADK_CONFIG=/data/adk.audiomanager.db
 main_sink="offload_ll"
 
 # Pre-existing sinks
-create_extern_sink offload_ll "offload-low-latency-ttp"
+if [ $timestamp_mode == "true" ]; then
+	create_extern_sink offload_ll "offload-low-latency-ttp"
+else
+	create_extern_sink offload_ll "offload-low-latency"
+fi
 create_extern_sink offload0
 
 # BT sink proxy/placeholder
 create_sink bt_proxy "module-null-sink"
 set_sink_param bt_proxy "channels" "2"
 set_sink_param bt_proxy "channel_map" "front-left,front-right"
-set_sink_param bt_proxy "timestamp_mode" "true"
+set_sink_param bt_proxy "timestamp_mode" "$timestamp_mode"
 
 # BT sink remap (anchor point)
 create_sink bt_proxy_remap "module-remap-sink"
@@ -40,7 +45,7 @@ set_sink_auto stereo_downmix
 set_sink_child stereo_downmix "slaves" bt_proxy_remap
 set_sink_param stereo_downmix "channels" "2"
 set_sink_param stereo_downmix "channel_map" "front-left,front-right"
-set_sink_param stereo_downmix "adjust_time" "0"
+[ $timestamp_mode == "true" ] && set_sink_param stereo_downmix "adjust_time" "0"
 
 # Local playback remap sink
 create_sink user_config_remap "module-remap-sink"
@@ -52,11 +57,16 @@ set_sink_child splitter_music "slaves" user_config_remap
 # Add bt_proxy_remap as a child for now, since we don't yet know if
 # stereo_dowmix should be used
 add_sink_child splitter_music bt_proxy_remap
-set_sink_param splitter_music "adjust_time" "0"
+[ $timestamp_mode == "true" ] && set_sink_param splitter_music "adjust_time" "0"
 
 # Add group-manager
-create_sink group_manager "module-group-manager"
-set_sink_name group_manager "" "group_manager" # name constructed by sink, so don't set a name for that PA parameter
-set_sink_child group_manager "master" splitter_music
+if [ $timestamp_mode == "true" ]; then
+	create_sink group_manager "module-group-manager"
+	set_sink_name group_manager "" "group_manager" # name constructed by sink, so don't set a name for that PA parameter
+	set_sink_child group_manager "master" splitter_music
 
-set_default_sink group_manager
+	set_default_sink group_manager
+else
+	set_default_sink splitter_music
+fi
+

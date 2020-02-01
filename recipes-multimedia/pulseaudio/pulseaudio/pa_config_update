@@ -2,6 +2,7 @@
 
 PULSE_FILE=/data/pa_system_append.pa
 PULSE_TMP=/tmp/pa_system_append.pa
+ADK_CONFIG=/data/adk.audiomanager.db
 
 #!/bin/sh
 
@@ -261,7 +262,7 @@ add_sink_child() {
 	local sid="$1"
 	local child="$2"
 	local children="$(get_sink_param_value $sid children)"
-	
+
 	# remove the child it's there already to avoid duplicates
 	children="${children/ $child / }"
 
@@ -308,7 +309,7 @@ write_sink() {
 	# Check if it's an "auto" sink, i.e. only added if it has an upstream
 	eval auto=\"\$pa_${sid}_auto\"
 	[ "${required:-0}" -eq 1 ] || [ "${auto:-0}" -ne 1 ] || return 0
- 
+
 	# unset the module value, effectively converting the sink to extern
 	# so that we won't save it again if another sink references it
 	eval unset pa_${sid}_module
@@ -371,7 +372,7 @@ write_config() {
 	if [ -n "$pa_default" ]; then
 		# In case the default sink was marked as "auto"
 		write_sink $pa_default 1
-		
+
 		eval name=\"\$pa_${pa_default}_name_v\"
 		[ -n "$name" ] || die "$pa_default: no name or doesn't exist"
 		write_line "set-default-sink $name"
@@ -380,6 +381,13 @@ write_config() {
 	exec 3>&-
 }
 
+# Timestamp mode/TTP (using values that can used directly for the
+# "timestamp_mode" setting in PulseAudio modules
+if [ "$(adkcfg -f $ADK_CONFIG read audio.manager.timestamp_mode 2>/dev/null)" == "1" ]; then
+	timestamp_mode="true"
+else
+	timestamp_mode="false"
+fi
 
 # Process custom configurations
 
