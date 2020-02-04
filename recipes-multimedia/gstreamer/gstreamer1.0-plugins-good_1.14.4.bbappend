@@ -19,6 +19,7 @@ SRC_URI_append = " \
   file://0001-pulsedirectsrc-Support-added-to-handle-TTP.patch \
   file://0001-pulsedirectsink-Update-for-TTP-handling.patch \
   file://0001-pulsedirectsrc-Remove-300ms-dealy-added-to-offset-DS.patch \
+  file://0001-pulsedirectsink-Check-stream-and-context-availabilit.patch \
 "
 
 SRC_URI[pulsesink-null-caps.md5] = "9db41a6c98cb66a040bcbc5400beb94e"
