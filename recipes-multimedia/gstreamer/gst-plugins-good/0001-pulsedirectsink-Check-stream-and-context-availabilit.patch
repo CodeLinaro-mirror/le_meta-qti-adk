@@ -1,0 +1,48 @@
+From e84f6c01c8ccabda82bcd618c99d2708b4a5f1b5 Mon Sep 17 00:00:00 2001
+From: Santhosh S <sants@codeaurora.org>
+Date: Mon, 3 Feb 2020 09:26:00 +0530
+Subject: [PATCH] pulsedirectsink : Check stream and context availability
+
+- make sure you dont call any PA functions when strem/context not
+  available during the course of playback
+---
+ ext/pulse/pulsedirectsink.c | 13 ++++++++++++-
+ 1 file changed, 12 insertions(+), 1 deletion(-)
+
+diff --git a/ext/pulse/pulsedirectsink.c b/ext/pulse/pulsedirectsink.c
+index 471274b..5e8c8a7 100644
+--- a/ext/pulse/pulsedirectsink.c
++++ b/ext/pulse/pulsedirectsink.c
+@@ -1457,10 +1457,16 @@ gst_pulsedirectsink_wait_event (GstBaseSink * bsink, GstEvent * event)
+   pa_operation *o;
+   GstFlowReturn ret;
+ 
++  if (!CONTEXT_OK (psink->context))
++    goto wait_failed;
++
++  if (!STREAM_OK (psink->stream))
++    goto wait_failed;
++
+   switch (GST_EVENT_TYPE (event)) {
+     case GST_EVENT_EOS:
+       /* Force the stream to start */
+-      GST_DEBUG_OBJECT (psink, "Forcing start if needed");
++      GST_DEBUG_OBJECT (psink, "Event EOS Forcing start if needed");
+ 
+       pa_threaded_mainloop_lock (psink->mainloop);
+ 
+@@ -1518,6 +1524,11 @@ gst_pulsedirectsink_wait_event (GstBaseSink * bsink, GstEvent * event)
+   }
+ 
+   return ret;
++
++wait_failed :
++    GST_ELEMENT_ERROR (psink, RESOURCE, FAILED,
++        ("wait failed due to stream or context unavailability"), (NULL));
++  return GST_FLOW_NOT_SUPPORTED;
+ }
+ 
+ static void
+-- 
+2.21.0
+
