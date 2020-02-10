@@ -20,6 +20,7 @@ SRC_URI = "file://adk-managers/ \
            file://audio-manager.service \
            file://hdmi-player.service \
            file://spdif-player.service \
+	   file://linein-player.service \
            file://audio-manager.conf \
            file://hdmi-port-enable.service \
            file://system-manager.service \
@@ -128,6 +129,7 @@ do_install_append() {
 
     install -m 0644 ${WORKDIR}/hdmi-player.service ${D}${systemd_system_unitdir}
     install -m 0644 ${WORKDIR}/spdif-player.service ${D}${systemd_system_unitdir}
+    install -m 0644 ${WORKDIR}/linein-player.service ${D}${systemd_system_unitdir}
     install -m 0644 ${WORKDIR}/hdmi-port-enable.service ${D}${systemd_system_unitdir}
 
     install -d ${D}/${sysconfdir}/dbus-1/system.d/
@@ -148,6 +150,7 @@ SYSTEMD_SERVICE_${PN} = " \
                          audio-manager.service \
                          hdmi-player.service \
                          spdif-player.service \
+                         linein-player.service \
                          hdmi-port-enable.service \
                          system-manager.service \
                         "
