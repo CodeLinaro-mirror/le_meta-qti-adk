@@ -1,0 +1,70 @@
+From 30adb7489c0d6abe5d215cdab3ba65a5c6f0dc48 Mon Sep 17 00:00:00 2001
+From: Santhosh S <sants@codeaurora.org>
+Date: Mon, 10 Feb 2020 17:29:43 +0530
+Subject: [PATCH] pulsedirectsink : Keep PA buffer attr max for compressed
+ offload
+
+---
+ ext/pulse/pulsedirectsink.c | 25 ++++++++++++++++---------
+ 1 file changed, 16 insertions(+), 9 deletions(-)
+
+diff --git a/ext/pulse/pulsedirectsink.c b/ext/pulse/pulsedirectsink.c
+index 5e8c8a7..1722c45 100644
+--- a/ext/pulse/pulsedirectsink.c
++++ b/ext/pulse/pulsedirectsink.c
+@@ -1264,6 +1264,8 @@ gst_pulsedirectsink_create_stream (GstPulseDirectSink * psink)
+           pa_stream_new_extended (psink->context, name, formats, 1, proplist)))
+     goto stream_failed;
+ 
++  psink->compressed = pa_format_info_is_compressed (psink->format);
++
+   /* install essential callbacks */
+   pa_stream_set_state_callback (psink->stream, gst_pulsedirect_stream_state_cb,
+       psink);
+@@ -1287,10 +1289,17 @@ gst_pulsedirectsink_create_stream (GstPulseDirectSink * psink)
+   psink->bpf = GST_AUDIO_INFO_BPF (&spec.info);
+ 
+   memset (&wanted, 0, sizeof (wanted));
+-  wanted.tlength = ((psink->tlength * psink->rate * psink->bpf) / 1000);
+-  wanted.maxlength = psink->maxlength;
+-  wanted.prebuf = ((psink->prebuf * psink->rate * psink->bpf) / 1000);
+-  wanted.minreq = ((psink->minreq * psink->rate * psink->bpf) / 1000);
++  if (psink->compressed) {
++    wanted.tlength = -1;
++    wanted.maxlength = -1;
++    wanted.prebuf = -1;
++    wanted.minreq = -1;
++  } else {
++    wanted.tlength = ((psink->tlength * psink->rate * psink->bpf) / 1000);
++    wanted.maxlength = psink->maxlength;
++    wanted.prebuf = ((psink->prebuf * psink->rate * psink->bpf) / 1000);
++    wanted.minreq = ((psink->minreq * psink->rate * psink->bpf) / 1000);
++  }
+ 
+   GST_INFO_OBJECT (psink, "maxlength: %d", wanted.maxlength);
+   GST_INFO_OBJECT (psink, "tlength:   %d", wanted.tlength);
+@@ -1316,8 +1325,6 @@ gst_pulsedirectsink_create_stream (GstPulseDirectSink * psink)
+ 
+   pa_threaded_mainloop_unlock (psink->mainloop);
+ 
+-  psink->compressed = pa_format_info_is_compressed (psink->format);
+-
+   if (proplist)
+     pa_proplist_free (proplist);
+ 
+@@ -1525,9 +1532,9 @@ gst_pulsedirectsink_wait_event (GstBaseSink * bsink, GstEvent * event)
+ 
+   return ret;
+ 
+-wait_failed :
+-    GST_ELEMENT_ERROR (psink, RESOURCE, FAILED,
+-        ("wait failed due to stream or context unavailability"), (NULL));
++wait_failed:
++  GST_ELEMENT_ERROR (psink, RESOURCE, FAILED,
++      ("wait failed due to stream or context unavailability"), (NULL));
+   return GST_FLOW_NOT_SUPPORTED;
+ }
+ 
+-- 
+2.21.0
+
