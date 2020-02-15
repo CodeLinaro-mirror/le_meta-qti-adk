@@ -22,20 +22,11 @@ EXTRA_OECMAKE = " \
 
 inherit cmake pkgconfig
 
-FILES_${PN} = "\
-        ${libdir}/libadk-mediaplayer.so"
+SOLIBS = ".so"
+FILES_SOLIBSDEV = ""
 
 FILES_${PN}-tests = "\
         ${bindir}/mediaplayer-test"
-
-FILES_${PN}-dev = "\
-        ${includedir}/adk/mediaplayer.h \
-        ${libdir}/pkgconfig/adk-mediaplayer.pc"
-
-FILES_${PN}-dbg = "\
-        ${bindir}/.debug/mediaplayer-cli \
-        ${bindir}/.debug/mediaplayer-test \
-        ${libdir}/.debug/libadk-mediaplayer.so"
 
 FILES_${PN}-data = "\
         /usr/share/${BPN}/media/audio.ogg \
@@ -50,4 +41,4 @@ RDEPENDS_${PN} = "gstreamer1.0-plugins-base-playback \
                   libsystemdq"
 RDEPENDS_${PN}-tests = "${PN}-data"
 
-PACKAGES = "${PN} ${PN}-dbg ${PN}-dev ${PN}-tests ${PN}-data ${PN}-cli"
+PACKAGES =+ "${PN}-tests ${PN}-data ${PN}-cli"
