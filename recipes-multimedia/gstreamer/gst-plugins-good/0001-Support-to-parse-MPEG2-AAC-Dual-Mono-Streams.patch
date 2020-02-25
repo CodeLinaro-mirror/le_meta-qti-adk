@@ -1,0 +1,60 @@
+From d4ff14ff86bbdd7e4f4b70713726529994e5a1b4 Mon Sep 17 00:00:00 2001
+From: Rohan Baid <baid@codeaurora.org>
+Date: Fri, 3 Jan 2020 17:46:29 +0530
+Subject: [PATCH] Support to parse MPEG2 AAC Dual Mono Streams
+
+    - Added support to parse the MPEG2 AAC Dual Mono Streams with channel
+      configuration as "0".
+---
+ gst/audioparsers/gstaacparse.c | 28 +++++++++++++++++++++++++++-
+ 1 file changed, 27 insertions(+), 1 deletion(-)
+
+diff --git a/gst/audioparsers/gstaacparse.c b/gst/audioparsers/gstaacparse.c
+index ad81a54..60172c8 100644
+--- a/gst/audioparsers/gstaacparse.c
++++ b/gst/audioparsers/gstaacparse.c
+@@ -876,6 +876,9 @@ gst_aac_parse_detect_stream (GstAacParse * aacparse,
+   gboolean found = FALSE;
+   guint need_data_adts = 0, need_data_loas;
+   guint i = 0;
++  /* Variable to send a signal/message on detecting MPEG-2 Dual Mono
++   * AAC Stream */
++  static int iSignalDualMono = 0;
+ 
+   GST_DEBUG_OBJECT (aacparse, "Parsing header data");
+ 
+@@ -920,7 +923,30 @@ gst_aac_parse_detect_stream (GstAacParse * aacparse,
+     gst_aac_parse_parse_adts_header (aacparse, data, &rate, &channels,
+         &aacparse->object_type, &aacparse->mpegversion);
+ 
+-    if (!channels || !framesize) {
++    /* Send a message to gst app to inform if the track played is a
++     * Dual Mono stream or not. This may not work playbin. */
++    if (0 == iSignalDualMono)
++    {
++        iSignalDualMono = 1;
++        if (0 == channels)
++        {
++            GST_DEBUG_OBJECT (aacparse, "Posting a isDualMono Msg\n");
++            gst_element_post_message (GST_ELEMENT (aacparse),
++                    gst_message_new_application (
++                        GST_OBJECT (aacparse),
++                        gst_structure_new_empty ("isDualMono")));
++        }
++        else
++        {
++            GST_DEBUG_OBJECT (aacparse, "Posting a notDualMono Msg\n");
++            gst_element_post_message (GST_ELEMENT (aacparse),
++                    gst_message_new_application (
++                        GST_OBJECT (aacparse),
++                        gst_structure_new_empty ("notDualMono")));
++        }
++    }
++    //if (!channels || !framesize) {
++    if (!framesize) {
+       GST_DEBUG_OBJECT (aacparse, "impossible ADTS configuration");
+       return FALSE;
+     }
+-- 
+2.24.0
+

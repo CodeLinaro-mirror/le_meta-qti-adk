@@ -16,6 +16,7 @@ RDEPENDS_packagegroup-adk = " \
     adk-managers \
     voice-ui-framework \
     iotsys \
+    adk-system-interface-sampleapp \
     "
 
 RDEPENDS_packagegroup-adk-tests = " \
