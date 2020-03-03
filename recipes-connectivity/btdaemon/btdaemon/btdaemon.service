@@ -1,7 +1,8 @@
 [Unit]
 Description=BT Daemon for Bluez support on Fluoride Bluetooth stack
 Requires=dbus-launch.service
-After=dbus-launch.service
+Wants=btnvtool.service
+After=dbus-launch.service btnvtool.service
 
 [Service]
 Restart=always
