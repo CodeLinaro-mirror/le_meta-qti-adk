@@ -1,0 +1,37 @@
+From 36710a3864b8ef522ba57e1db44fe873c4ff9f8b Mon Sep 17 00:00:00 2001
+From: Santhosh S <sants@codeaurora.org>
+Date: Thu, 12 Mar 2020 17:08:51 +0530
+Subject: [PATCH] pulsedirectsrc : Fixed fragsize setting on PA Buffer
+ Attribute
+
+---
+ ext/pulse/pulsedirectsrc.c | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/ext/pulse/pulsedirectsrc.c b/ext/pulse/pulsedirectsrc.c
+index 3a5ec6c..28bf88e 100644
+--- a/ext/pulse/pulsedirectsrc.c
++++ b/ext/pulse/pulsedirectsrc.c
+@@ -1295,7 +1295,7 @@ gst_pulsedirectsrc_parse_caps (GstAudioRingBufferSpec * spec, GstCaps * caps)
+   } else if (g_str_equal (format, "audio/x-iec61937")) {
+     GST_DEBUG (" It's IEC61937");
+     const gchar *payload_type;
+-	gst_structure_get_int (structure, "channels", &info.channels);
++    gst_structure_get_int (structure, "channels", &info.channels);
+ 
+     if (!(gst_structure_get_int (structure, "rate", &info.rate)))
+       goto parse_error;
+@@ -1638,8 +1638,8 @@ gst_pulsedirectsrc_prepare (GstPulseDirectSrc * pulsesrc,
+ 
+   /* TODO fragsize is user defined */
+   wanted.fragsize =
+-      (pulsesrc->rate * spec->info.bpf * pulsesrc->capture_interval) /
+-      GST_MSECOND;
++      gst_util_uint64_scale_round (pulsesrc->rate * spec->info.bpf,
++      pulsesrc->capture_interval, GST_MSECOND);
+ 
+   GST_INFO_OBJECT (pulsesrc, "maxlength: %d", wanted.maxlength);
+   GST_INFO_OBJECT (pulsesrc, "tlength:   %d", wanted.tlength);
+-- 
+2.21.0
+
