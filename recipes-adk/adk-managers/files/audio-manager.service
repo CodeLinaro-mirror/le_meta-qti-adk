@@ -7,7 +7,7 @@ After=data.mount
 
 [Service]
 Type=notify
-NotifyAccess=Main
+NotifyAccess=main
 Restart=always
 RestartPreventExitStatus=@RESTART_PREVENT@
 RestartSec=@RESTART_DELAY@
