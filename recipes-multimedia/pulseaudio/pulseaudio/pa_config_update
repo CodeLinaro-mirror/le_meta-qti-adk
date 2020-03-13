@@ -111,9 +111,7 @@ done
 
 restart_pa() {
 	if [ "$allow_pa_restart" -eq 1 ]; then
-		# "systemctl restart" can be quite slow and currently causes
-		# an assertion failure anyway
-		systemctl kill -s SIGKILL pulseaudio
+		systemctl restart pulseaudio &
 	else
 		echo "Not restarting PulseAudio"
 	fi
