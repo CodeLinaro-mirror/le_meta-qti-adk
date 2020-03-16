@@ -11,19 +11,13 @@ intra_i2s_channel_list=$DEFAULT_IN_STEREO
 profile_ch_cnt=$DEFAULT_CHANNEL_COUNT
 user_ch_cnt=$DEFAULT_CHANNEL_COUNT
 downmix_master="downmix_proxy"
+intra_i2s=0
 
-#By default, zone configuration is disabled
+# By default, zone configuration is disabled
 zone_cfg_enabled="$(adkcfg -f $ADK_CONFIG read audio.manager.enable_zones_cfg 2>/dev/null)"
-if [ "${zone_cfg_enabled:-0}" -ne 1 ]
-then
-	return
-fi
 
+# By default, zone count is 1
 zone_count="$(adkcfg -f $ADK_CONFIG read audio.manager.zones_cnt 2>/dev/null)"
-if [ "$zone_count" -lt 1 ]
-then
-	return
-fi
 
 cnt=1
 while [ $cnt -le "$zone_count" ]; do
@@ -112,39 +106,44 @@ while [ $cnt -le "$zone_count" ]; do
 
 done
 
-# Create offload0-downmix-ttp sink
-if [ $timestamp_mode == "true" ]; then
-	create_extern_sink offload_dm "offload0-downmix-ttp"
-else
-	create_extern_sink offload_dm "offload0-downmix"
+
+if [ "$zone_cfg_enabled" -eq 1 ]
+then
+	# Create reference of qahw downmix only when I2S downmix enabled
+	if [ "$intra_i2s" -eq 1 ]
+	then
+	   # Create qahw downmix sink
+	   if [ $timestamp_mode == "true" ]; then
+		   create_extern_sink offload_dm "offload0-downmix-ttp"
+	   else
+		   create_extern_sink offload_dm "offload0-downmix"
+	   fi
+	fi
+
+
+	# Create downmix_proxy
+	create_sink downmix_proxy "module-null-sink"
+	set_sink_param downmix_proxy "channels" "2"
+	set_sink_param downmix_proxy "channel_map" "front-left,front-right"
+	set_sink_param downmix_proxy "timestamp_mode" "$timestamp_mode"
+
+	# Create downmix_remap
+	create_sink downmix_remap "module-remap-sink"
+	set_sink_child downmix_remap "master" $downmix_master
+	set_sink_param downmix_remap "remix" "no"
+	set_sink_param downmix_remap "channels" "2"
+	set_sink_param downmix_remap "master_channel_map" "$intra_i2s_channel_list"
+	set_sink_param downmix_remap "channel_map" "front-left,front-right"
+
+	# Add downmix_remap to stereo_downmix
+	add_sink_child stereo_downmix "downmix_remap"
+
+	# Update user_config_remap config
+	set_sink_param user_config_remap "remix" "no"
+	set_sink_param user_config_remap "channels" "$user_ch_cnt"
+	set_sink_param user_config_remap "channel_map" "$user_channel_list"
+	set_sink_param user_config_remap "master_channel_map" "$user_channel_list"
 fi
-
-# Create downmix_proxy
-create_sink downmix_proxy "module-null-sink"
-set_sink_param downmix_proxy "channels" "2"
-set_sink_param downmix_proxy "channel_map" "front-left,front-right"
-set_sink_param downmix_proxy "timestamp_mode" "$timestamp_mode"
-
-# Create downmix_remap
-create_sink downmix_remap "module-remap-sink"
-set_sink_child downmix_remap "master" $downmix_master
-set_sink_param downmix_remap "remix" "no"
-set_sink_param downmix_remap "channels" "2"
-set_sink_param downmix_remap "master_channel_map" "$intra_i2s_channel_list"
-set_sink_param downmix_remap "channel_map" "front-left,front-right"
-
-# Add downmix_remap to stereo_downmix
-add_sink_child stereo_downmix "downmix_remap"
-
-# Enable stereo_downmix
-remove_sink_child splitter_music bt_proxy_remap
-add_sink_child splitter_music stereo_downmix
-
-# Update user_config_remap config
-set_sink_param user_config_remap "remix" "no"
-set_sink_param user_config_remap "channels" "$user_ch_cnt"
-set_sink_param user_config_remap "channel_map" "$user_channel_list"
-set_sink_param user_config_remap "master_channel_map" "$user_channel_list"
 
 # Update splitter_music config
 set_sink_param splitter_music "channels" "$profile_ch_cnt"

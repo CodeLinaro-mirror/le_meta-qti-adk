@@ -2,6 +2,7 @@
 
 PULSE_FILE=/data/pa_system_append.pa
 PULSE_TMP=/tmp/pa_system_append.pa
+PULSE_LOCK=/tmp/pa_system_append.pa.lock
 ADK_CONFIG=/data/adk.audiomanager.db
 
 #!/bin/sh
@@ -111,9 +112,7 @@ done
 
 restart_pa() {
 	if [ "$allow_pa_restart" -eq 1 ]; then
-		# "systemctl restart" can be quite slow and currently causes
-		# an assertion failure anyway
-		systemctl kill -s SIGKILL pulseaudio
+		systemctl restart pulseaudio &
 	else
 		echo "Not restarting PulseAudio"
 	fi
@@ -381,8 +380,17 @@ write_config() {
 	exec 3>&-
 }
 
+# Lock in case the script is called twice at the same time (e.g. PA
+# service file when restarting + AllPlay changing # the multichannel
+# configuration).
+# Lock early (before the helper scripts), so that the last script to
+# finish, will be the last one started, and in particular, the one
+# started after the last change in the config
+exec 128>"$PULSE_LOCK"
+flock -x 128
+
 # Timestamp mode/TTP (using values that can used directly for the
-# "timestamp_mode" setting in PulseAudio modules
+# "timestamp_mode" setting in PulseAudio modules)
 if [ "$(adkcfg -f $ADK_CONFIG read audio.manager.timestamp_mode 2>/dev/null)" == "1" ]; then
 	timestamp_mode="true"
 else
@@ -418,3 +426,5 @@ else
 	mv -f "$PULSE_TMP" "$PULSE_FILE"
 	restart_pa
 fi
+
+rm -f "$PULSE_LOCK"
