@@ -1,0 +1,71 @@
+From 16a4bef1e299b12454e1790f656c8ab1ff514985 Mon Sep 17 00:00:00 2001
+From: Santhosh S <sants@codeaurora.org>
+Date: Thu, 19 Mar 2020 15:57:34 +0530
+Subject: [PATCH] pulsedirectsrc : Assign first timestamp from first peek with
+ TTP
+
+Capture the first buffer timestamp after first peek and make sure
+the same timestamp is assigned after the required blocksize of data
+is captured from pulseaudio.
+---
+ ext/pulse/pulsedirectsrc.c | 20 +++++++++++++-------
+ 1 file changed, 13 insertions(+), 7 deletions(-)
+
+diff --git a/ext/pulse/pulsedirectsrc.c b/ext/pulse/pulsedirectsrc.c
+index 28bf88e..fcab8bf 100644
+--- a/ext/pulse/pulsedirectsrc.c
++++ b/ext/pulse/pulsedirectsrc.c
+@@ -1,6 +1,6 @@
+ /*
+  *
+- *  Copyright (C) 2019 Linux Foundation. All rights reserved.
++ *  Copyright (C) 2019-2020 Linux Foundation. All rights reserved.
+  *
+  *
+  *
+@@ -1786,7 +1786,7 @@ gst_pulsedirectsrc_create (GstBaseSrc * bsrc, guint64 offset, guint length,
+   gint bpf, rate;
+   size_t read_length;
+   const void *read_data = NULL;
+-  GstClockTime ts;
++  GstClockTime first_ts = GST_CLOCK_TIME_NONE;
+   GstClockTime now = GST_CLOCK_TIME_NONE;
+   GstClockTime base_time;
+ 
+@@ -1826,12 +1826,18 @@ gst_pulsedirectsrc_create (GstBaseSrc * bsrc, guint64 offset, guint length,
+           GST_LOG_OBJECT (pulsesrc, " Peeked length : %u ",
+               pulsesrc->read_buffer_length);
+         } else {
+-          /* TODO: peek with timestamps */
++          GstClockTime ts = GST_CLOCK_TIME_NONE;
+           if (pa_stream_peek_ts (pulsesrc->stream, &pulsesrc->read_buffer,
+                   &pulsesrc->read_buffer_length, &ts) < 0)
+             goto peek_failed;
+-          GST_LOG_OBJECT (pulsesrc, " Peeked with ts length : %u ",
+-              pulsesrc->read_buffer_length);
++          GST_LOG_OBJECT (pulsesrc,
++              " Peeked with ts length : %u  and ts %" GST_TIME_FORMAT,
++              pulsesrc->read_buffer_length, GST_TIME_ARGS (ts));
++
++          if ((first_ts == GST_CLOCK_TIME_NONE)
++              && (pulsesrc->read_buffer_length > 0)) {
++            first_ts = ts;
++          }
+         }
+ 
+         GST_LOG_OBJECT (pulsesrc, "have data of %" G_GSIZE_FORMAT " bytes",
+@@ -1875,9 +1881,9 @@ gst_pulsedirectsrc_create (GstBaseSrc * bsrc, guint64 offset, guint length,
+   }
+ 
+   if (pulsesrc->timestamp) {
+-    GST_BUFFER_TIMESTAMP (buf) = ts;
++    GST_BUFFER_TIMESTAMP (buf) = first_ts;
+     GST_DEBUG_OBJECT (bsrc, "timestamp in pulsedirectsrc : %" GST_TIME_FORMAT,
+-        GST_TIME_ARGS (ts));
++        GST_TIME_ARGS (first_ts));
+   }
+ 
+   *outbuf = buf;
+-- 
+2.21.0
+
