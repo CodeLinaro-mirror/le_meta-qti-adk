@@ -1,0 +1,51 @@
+From 9c1cc53f0e61186b1ca4a3ba34cc9bc6f7022ac8 Mon Sep 17 00:00:00 2001
+From: Santhosh S <sants@codeaurora.org>
+Date: Thu, 19 Mar 2020 16:16:11 +0530
+Subject: [PATCH] pulsedirectsink : Render buffers relatively.
+
+Absolute rendering required offset to be calculated based on
+incoming buffer timestamp and also the base time. when base time
+is non zero meaning if we are not the clock provider we need to
+slave.
+
+The offset calculation needs to be relooked and seeking with
+pulsedirectsink will not be accurate.
+---
+ ext/pulse/pulsedirectsink.c | 11 ++++++++++-
+ 1 file changed, 10 insertions(+), 1 deletion(-)
+
+diff --git a/ext/pulse/pulsedirectsink.c b/ext/pulse/pulsedirectsink.c
+index 8db8108..4a50ff4 100644
+--- a/ext/pulse/pulsedirectsink.c
++++ b/ext/pulse/pulsedirectsink.c
+@@ -554,7 +554,8 @@ gst_pulsedirectsink_calc_offset (GstPulseDirectSink * psink,
+   base_time = gst_element_get_base_time (GST_ELEMENT (psink));
+ 
+   samples =
+-      gst_util_uint64_scale_round (base_time + running_time, psink->rate, GST_SECOND);
++      gst_util_uint64_scale_round (base_time + running_time, psink->rate,
++      GST_SECOND);
+   ret = samples * psink->bpf;
+ 
+   GST_LOG_OBJECT (psink, "calculated offset: %" G_GINT64_FORMAT, ret);
+@@ -627,9 +628,17 @@ gst_pulsedirectsink_render (GstBaseSink * bsink, GstBuffer * buf)
+   if (!psink->timestamp && !psink->compressed) {
+     /* Use the buffer timestamp to render at the appropriate position in the
+      * the client buffer */
++    /* currently going with relative rendering as we would take up seek related
++     * absolute rendering in future */
++#if 1
++    pa_stream_write (psink->stream, info.data, info.size, NULL, 0,
++        PA_SEEK_RELATIVE);
++#endif
++#if 0
+     pa_stream_write (psink->stream, info.data, info.size, NULL,
+         gst_pulsedirectsink_calc_offset (psink, GST_BUFFER_PTS (buf)),
+         PA_SEEK_ABSOLUTE);
++#endif
+   } else {
+     /* In timestamp/compressed mode, send the data as-is to the sink and hope
+      * for the best */
+-- 
+2.21.0
+
