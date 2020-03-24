@@ -14,7 +14,7 @@ SRC_URI = "file://${SAMPLE_APP_DIR}"
 SRC_DIR = "${SAMPLE_APP_PATH_PREPEND}/${SAMPLE_APP_DIR}"
 S = "${WORKDIR}/${SAMPLE_APP_DIR}"
 
-DEPENDS = "adk-messages adk-message-service glib-2.0"
-RDEPENDS_${PN} = "adk-messages adk-message-service glib-2.0"
+DEPENDS = "adk-messages adk-message-service glib-2.0 gtest"
+RDEPENDS_${PN} = "adk-messages adk-message-service glib-2.0 gtest"
 
 inherit cmake
