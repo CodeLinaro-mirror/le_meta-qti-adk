@@ -1,0 +1,437 @@
+commit 23549f18a7d41e04ac2680aa04718f3ab1858582
+Author: Santhosh S <sants@codeaurora.org>
+Date:   Fri Mar 27 15:01:41 2020 +0530
+
+    pulsedirectsrc : Async queue to collect PA Buffers
+    
+    - Peek the buffer when we get a read request callback from PA
+      Push the buffers from PA got from read request callback to a
+      aync queue
+    
+      When basesrc schedules the create calls we pop the buffer
+      from async queue and push it to downstream
+    
+      Adjust blocksize based on the actual fragsize which PA reports
+
+diff --git a/ext/pulse/pulsedirectsrc.c b/ext/pulse/pulsedirectsrc.c
+index fcab8bf..92cf26d 100644
+--- a/ext/pulse/pulsedirectsrc.c
++++ b/ext/pulse/pulsedirectsrc.c
+@@ -34,7 +34,7 @@
+  * <refsect2>
+  * <title>Example pipelines</title>
+  * |[
+- * gst-launch-1.0 -v pulsedirectsrc device=pipe encoding-format=dsd blocksize=1536 ! audio/x-ac3, rate=48000, format=F16LE, channels=6 ! ddpdec ! pulsedirectsink timestamp=true
++ * gst-launch-1.0 -v pulsedirectsrc device=<device_name> ! <capsfilter> ! pulsedirectsink
+  * ]| Record compressed parsed stream from a sound card using pulseaudio, decode
+  * using corresponding decoder to decode and use pulsedirectsink to render.
+  * </refsect2>
+@@ -93,6 +93,7 @@ static GstStaticPadTemplate srcpad_template = GST_STATIC_PAD_TEMPLATE ("src",
+     GST_STATIC_CAPS (PULSE_DIRECT_SRC_TEMPLATE_CAPS));
+ 
+ static void gst_pulsedirectsrc_destroy_stream (GstPulseDirectSrc * pulsesrc);
++static void gst_pulsedirectsrc_uref_buffer_queue (GstPulseDirectSrc * pulsesrc);
+ static void gst_pulsedirectsrc_destroy_context (GstPulseDirectSrc * pulsesrc);
+ static gboolean gst_pulsedirectsrc_set_corked (GstPulseDirectSrc * psrc,
+     gboolean corked, gboolean wait);
+@@ -287,6 +288,7 @@ gst_pulsedirectsrc_init (GstPulseDirectSrc * pulsesrc)
+ 
+   pulsesrc->paused = FALSE;
+   pulsesrc->operation_success = FALSE;
++  pulsesrc->in_read = FALSE;
+ 
+   pulsesrc->properties = NULL;
+   pulsesrc->proplist = NULL;
+@@ -385,6 +387,7 @@ gst_pulsedirectsrc_finalize (GObject * obj)
+   if (psrc->proplist)
+     pa_proplist_free (psrc->proplist);
+ 
++  gst_pulsedirectsrc_uref_buffer_queue (psrc);
+   G_OBJECT_CLASS (parent_class)->finalize (obj);
+ }
+ 
+@@ -397,8 +400,10 @@ gst_pulsedirectsrc_is_dead (GstPulseDirectSrc * pulsesrc, gboolean check_stream)
+   if (!CONTEXT_OK (pulsesrc->context))
+     goto error;
+ 
+-  if (check_stream && !STREAM_OK (pulsesrc->stream))
++  if (check_stream && !STREAM_OK (pulsesrc->stream)) {
++    pulsesrc->stream_connected = FALSE;
+     goto error;
++  }
+ 
+   return FALSE;
+ 
+@@ -865,11 +870,85 @@ static void
+ gst_pulsedirectsrc_stream_request_cb (pa_stream * s, size_t length,
+     void *userdata)
+ {
++  GstBuffer *buffer;
++  GstClockTime ts = GST_CLOCK_TIME_NONE;
++  guint8 *ptr;
++
+   GstPulseDirectSrc *pulsesrc = GST_PULSEDIRECTSRC_CAST (userdata);
+ 
+   GST_LOG_OBJECT (pulsesrc, "got request for length %" G_GSIZE_FORMAT, length);
+ 
+-  pa_threaded_mainloop_signal (pulsesrc->mainloop, 0);
++  while (length > 0) {
++
++    if (pulsesrc->timestamp) {
++      if (pa_stream_peek_ts (pulsesrc->stream, &pulsesrc->read_buffer,
++              &pulsesrc->read_buffer_length, &ts) < 0)
++        goto peek_failed;
++      GST_LOG_OBJECT (pulsesrc,
++          " Peeked with ts length : %u  and ts %" GST_TIME_FORMAT,
++          pulsesrc->read_buffer_length, GST_TIME_ARGS (ts));
++    } else {
++      if (pa_stream_peek (pulsesrc->stream, &pulsesrc->read_buffer,
++              &pulsesrc->read_buffer_length) < 0)
++        goto peek_failed;
++      GST_LOG_OBJECT (pulsesrc, " Peeked length : %u ",
++          pulsesrc->read_buffer_length);
++    }
++    if ((pulsesrc->read_buffer_length > 0) && pulsesrc->read_buffer) {
++      GstMapInfo info;
++      buffer =
++          gst_buffer_new_allocate (NULL, pulsesrc->read_buffer_length, NULL);
++
++      gst_buffer_map (buffer, &info, GST_MAP_WRITE);
++      memcpy (info.data, pulsesrc->read_buffer, pulsesrc->read_buffer_length);
++
++      if (pulsesrc->timestamp) {
++        GST_BUFFER_TIMESTAMP (buffer) = ts;
++      }
++      GST_LOG_OBJECT (pulsesrc,
++          "push buffer to queue of length %" G_GSIZE_FORMAT,
++          gst_buffer_get_size (buffer));
++
++      /* push to queue */
++      g_async_queue_push (pulsesrc->buffer_queue, buffer);
++
++      /* un map the local buffer asap as  the buffer associated might get
++       * released in create thread and unmap may assert */
++      gst_buffer_unmap (buffer, &info);
++
++      /* we copied all of the data, drop it now */
++      if (pa_stream_drop (pulsesrc->stream) < 0)
++        goto drop_failed;
++
++      length -= pulsesrc->read_buffer_length;
++      /* reset pointer to data */
++      pulsesrc->read_buffer = NULL;
++      pulsesrc->read_buffer_length = 0;
++    }
++  }
++
++  return;
++
++unlock_and_fail:
++  {
++    return;
++  }
++
++peek_failed:
++  {
++    GST_ELEMENT_ERROR (pulsesrc, RESOURCE, FAILED,
++        ("pa_stream_peek() failed: %s",
++            pa_strerror (pa_context_errno (pulsesrc->context))), (NULL));
++    goto unlock_and_fail;
++  }
++
++drop_failed:
++  {
++    GST_ELEMENT_ERROR (pulsesrc, RESOURCE, FAILED,
++        ("pa_stream_drop() failed: %s",
++            pa_strerror (pa_context_errno (pulsesrc->context))), (NULL));
++    goto unlock_and_fail;
++  }
+ }
+ 
+ static void
+@@ -1009,6 +1088,8 @@ gst_pulsedirectsrc_reset (GstPulseDirectSrc * pulsesrc)
+   if (gst_pulsedirectsrc_is_dead (pulsesrc, TRUE))
+     goto unlock_and_fail;
+ 
++  gst_pulsedirectsrc_uref_buffer_queue (pulsesrc);
++
+   if (!(o =
+           pa_stream_flush (pulsesrc->stream, gst_pulsedirectsrc_success_cb,
+               pulsesrc))) {
+@@ -1018,6 +1099,11 @@ gst_pulsedirectsrc_reset (GstPulseDirectSrc * pulsesrc)
+     goto unlock_and_fail;
+   }
+ 
++  /* Inform anyone waiting in _write() call that it shall wakeup */
++  if (pulsesrc->in_read) {
++    pa_threaded_mainloop_signal (pulsesrc->mainloop, 0);
++  }
++
+   pulsesrc->operation_success = FALSE;
+   while (pa_operation_get_state (o) == PA_OPERATION_RUNNING) {
+ 
+@@ -1114,6 +1200,11 @@ gst_pulsedirectsrc_pause (GstPulseDirectSrc * psrc)
+   GST_DEBUG_OBJECT (psrc, "pausing");
+   /* make sure the commit method stops writing */
+   psrc->paused = TRUE;
++  if (psrc->in_read) {
++    /* we are waiting in a read, signal */
++    GST_DEBUG_OBJECT (psrc, "signal read");
++    pa_threaded_mainloop_signal (psrc->mainloop, 0);
++  }
+   pa_threaded_mainloop_unlock (psrc->mainloop);
+ 
+   return TRUE;
+@@ -1369,6 +1460,15 @@ out:
+ }
+ #endif
+ 
++static void
++gst_pulsedirectsrc_uref_buffer_queue (GstPulseDirectSrc * pulsesrc)
++{
++  if (pulsesrc->buffer_queue) {
++    g_async_queue_unref (pulsesrc->buffer_queue);
++    pulsesrc->buffer_queue = NULL;
++  }
++}
++
+ static gboolean
+ gst_pulsedirectsrc_create_stream (GstPulseDirectSrc * pulsesrc,
+     GstCaps ** caps, GstAudioRingBufferSpec * rspec)
+@@ -1386,7 +1486,11 @@ gst_pulsedirectsrc_create_stream (GstPulseDirectSrc * pulsesrc,
+   if (pulsesrc->stream) {
+     GST_LOG_OBJECT (pulsesrc, " Already having a stream freeing it");
+     gst_pulsedirectsrc_destroy_stream (pulsesrc);
++    gst_pulsedirectsrc_uref_buffer_queue (pulsesrc);
+   }
++  /* create a new queue for this stream */
++  pulsesrc->buffer_queue =
++      g_async_queue_new_full ((GDestroyNotify) gst_buffer_unref);
+ 
+   if (rspec) {
+     /* Post-negotiation, we already have a spec, so we just need to
+@@ -1640,6 +1744,8 @@ gst_pulsedirectsrc_prepare (GstPulseDirectSrc * pulsesrc,
+   wanted.fragsize =
+       gst_util_uint64_scale_round (pulsesrc->rate * spec->info.bpf,
+       pulsesrc->capture_interval, GST_MSECOND);
++  GST_INFO_OBJECT (pulsesrc, "capture-interval %" G_GINT64_FORMAT,
++      pulsesrc->capture_interval);
+ 
+   GST_INFO_OBJECT (pulsesrc, "maxlength: %d", wanted.maxlength);
+   GST_INFO_OBJECT (pulsesrc, "tlength:   %d", wanted.tlength);
+@@ -1698,6 +1804,9 @@ gst_pulsedirectsrc_prepare (GstPulseDirectSrc * pulsesrc,
+   GST_INFO_OBJECT (pulsesrc, "fragsize:  %d (wanted %d)",
+       actual->fragsize, wanted.fragsize);
+ 
++  /* set the basesrc blocksize to what pulseaudio uses as fragsize size */
++  gst_base_src_set_blocksize (GST_BASE_SRC_CAST (pulsesrc), actual->fragsize);
++
+   /* TODO check for segsize and fragsize impl */
+ 
+   if (!pulsesrc->paused) {
+@@ -1779,156 +1888,45 @@ gst_pulsedirectsrc_create (GstBaseSrc * bsrc, guint64 offset, guint length,
+ {
+   GST_LOG_OBJECT (bsrc, " Create of length %d", length);
+   GstPulseDirectSrc *pulsesrc = GST_PULSEDIRECTSRC_CAST (bsrc);
+-  GstFlowReturn ret;
+   GstBuffer *buf;
+-  GstMapInfo info;
+-  guint8 *ptr;
+-  gint bpf, rate;
+-  size_t read_length;
+-  const void *read_data = NULL;
+   GstClockTime first_ts = GST_CLOCK_TIME_NONE;
+-  GstClockTime now = GST_CLOCK_TIME_NONE;
+-  GstClockTime base_time;
+ 
+-  /* use the basesrc allocation code to use bufferpools or custom allocators */
+-  ret = GST_BASE_SRC_CLASS (parent_class)->alloc (bsrc, offset, length, &buf);
+-  if (G_UNLIKELY (ret != GST_FLOW_OK))
+-    goto alloc_failed;
+-
+-  gst_buffer_map (buf, &info, GST_MAP_WRITE);
+-  ptr = info.data;
+-
+-  pa_threaded_mainloop_lock (pulsesrc->mainloop);
+-
+-  /* TODO: check for volume/mute/current-device stats */
+-
+-  if (!pulsesrc->stream_connected)
+-    goto not_connected;
+-
+-  /* TODO: check for paused state */
+-
+-  while (length > 0) {
+-    size_t l;
+-    GST_LOG_OBJECT (pulsesrc, "reading %u bytes", length);
+-
+-    /*check if we have a leftover buffer */
+-    if (!pulsesrc->read_buffer) {
+-      for (;;) {
+-        if (gst_pulsedirectsrc_is_dead (pulsesrc, TRUE))
+-          goto unlock_and_fail;
+-
+-        /* read all available data, we keep a pointer to the data and the length
+-         * and take from it what we need. */
+-        if (!pulsesrc->timestamp) {
+-          if (pa_stream_peek (pulsesrc->stream, &pulsesrc->read_buffer,
+-                  &pulsesrc->read_buffer_length) < 0)
+-            goto peek_failed;
+-          GST_LOG_OBJECT (pulsesrc, " Peeked length : %u ",
+-              pulsesrc->read_buffer_length);
+-        } else {
+-          GstClockTime ts = GST_CLOCK_TIME_NONE;
+-          if (pa_stream_peek_ts (pulsesrc->stream, &pulsesrc->read_buffer,
+-                  &pulsesrc->read_buffer_length, &ts) < 0)
+-            goto peek_failed;
+-          GST_LOG_OBJECT (pulsesrc,
+-              " Peeked with ts length : %u  and ts %" GST_TIME_FORMAT,
+-              pulsesrc->read_buffer_length, GST_TIME_ARGS (ts));
+-
+-          if ((first_ts == GST_CLOCK_TIME_NONE)
+-              && (pulsesrc->read_buffer_length > 0)) {
+-            first_ts = ts;
+-          }
+-        }
+-
+-        GST_LOG_OBJECT (pulsesrc, "have data of %" G_GSIZE_FORMAT " bytes",
+-            pulsesrc->read_buffer_length);
+-
+-        /* if we have data, process it */
+-        if (pulsesrc->read_buffer && pulsesrc->read_buffer_length)
+-          break;
+-
+-        /* now wait for more data to become available */
+-        GST_LOG_OBJECT (pulsesrc, "waiting for data");
+-        pa_threaded_mainloop_wait (pulsesrc->mainloop);
+-
+-        if (pulsesrc->paused)
+-          goto was_paused;
+-
+-      }
+-    }
+-
+-    l = pulsesrc->read_buffer_length >
+-        length ? length : pulsesrc->read_buffer_length;
+-
+-    memcpy (info.data, pulsesrc->read_buffer, l);
+-
+-    pulsesrc->read_buffer = (const guint8 *) pulsesrc->read_buffer + l;
+-    pulsesrc->read_buffer_length -= l;
+-
+-    info.data = (guint8 *) info.data + l;
+-    length -= l;
+-
+-    if (pulsesrc->read_buffer_length <= 0) {
+-      /* we copied all of the data, drop it now */
+-      if (pa_stream_drop (pulsesrc->stream) < 0)
+-        goto drop_failed;
+-
+-      /* reset pointer to data */
+-      pulsesrc->read_buffer = NULL;
+-      pulsesrc->read_buffer_length = 0;
++  GST_LOG_OBJECT (pulsesrc, "reading %u bytes", length);
++  do {
++    /* check for stream status before reading from the queue */
++    if (!pulsesrc->stream_connected)
++      goto not_connected;
++
++    /* check for the queue availability */
++    if (!pulsesrc->buffer_queue)
++      goto no_buffer_queue;
++
++    buf =
++        (GstBuffer *) g_async_queue_timeout_pop (pulsesrc->buffer_queue,
++        pulsesrc->capture_interval);
++    if (buf) {
++      GstClockTime ts = GST_BUFFER_TIMESTAMP (buf);
++      *outbuf = buf;
++      GST_BUFFER_TIMESTAMP (*outbuf) = ts;
++      break;
+     }
+-
+-  }
+-
+-  if (pulsesrc->timestamp) {
+-    GST_BUFFER_TIMESTAMP (buf) = first_ts;
+-    GST_DEBUG_OBJECT (bsrc, "timestamp in pulsedirectsrc : %" GST_TIME_FORMAT,
+-        GST_TIME_ARGS (first_ts));
+-  }
+-
+-  *outbuf = buf;
+-  pa_threaded_mainloop_unlock (pulsesrc->mainloop);
+-
+-  gst_buffer_unmap (buf, &info);
++  } while (1);
++  GST_LOG_OBJECT (pulsesrc, " timestamp in pulsedirectsrc %" GST_TIME_FORMAT,
++      GST_TIME_ARGS (GST_BUFFER_TIMESTAMP (*outbuf)));
+ 
+   return GST_FLOW_OK;
+ 
+-  /* ERRORS */
++/* ERRORS */
+ not_connected:
+   {
+     GST_LOG_OBJECT (pulsesrc, "we are not connected");
+-    goto unlock_and_fail;
+-  }
+-was_paused:
+-  {
+-    GST_LOG_OBJECT (pulsesrc, "we are paused");
+-    goto unlock_and_fail;
+-  }
+-peek_failed:
+-  {
+-    GST_ELEMENT_ERROR (pulsesrc, RESOURCE, FAILED,
+-        ("pa_stream_peek() failed: %s",
+-            pa_strerror (pa_context_errno (pulsesrc->context))), (NULL));
+-    goto unlock_and_fail;
+-  }
+-drop_failed:
+-  {
+-    GST_ELEMENT_ERROR (pulsesrc, RESOURCE, FAILED,
+-        ("pa_stream_drop() failed: %s",
+-            pa_strerror (pa_context_errno (pulsesrc->context))), (NULL));
+-    goto unlock_and_fail;
+-  }
+-alloc_failed:
+-  {
+-    GST_DEBUG_OBJECT (pulsesrc, "alloc failed: %s", gst_flow_get_name (ret));
+-    return ret;
++    return GST_FLOW_ERROR;
+   }
+-unlock_and_fail:
+-  {
+-    gst_buffer_unmap (buf, &info);
+-    pa_threaded_mainloop_unlock (pulsesrc->mainloop);
+ 
+-    return (guint) - 1;
++no_buffer_queue:
++  {
++    GST_LOG_OBJECT (pulsesrc, " buffer queue not availabile");
++    return GST_FLOW_ERROR;
+   }
+ 
+ }
+diff --git a/ext/pulse/pulsedirectsrc.h b/ext/pulse/pulsedirectsrc.h
+index 0c78d93..c1ccb3f 100644
+--- a/ext/pulse/pulsedirectsrc.h
++++ b/ext/pulse/pulsedirectsrc.h
+@@ -1,6 +1,6 @@
+ /*
+  *
+- *  Copyright (C) 2019 Linux Foundation. All rights reserved.
++ *  Copyright (C) 2019-2020 Linux Foundation. All rights reserved.
+  *
+  *
+  *
+@@ -75,6 +75,9 @@ struct _GstPulseDirectSrc
+   gboolean stream_connected:1;
+   gboolean operation_success:1;
+   gboolean paused:1;
++  gboolean in_read:1;
++
++  GAsyncQueue *buffer_queue;
+ 
+   GstStructure *properties;
+   pa_proplist *proplist;

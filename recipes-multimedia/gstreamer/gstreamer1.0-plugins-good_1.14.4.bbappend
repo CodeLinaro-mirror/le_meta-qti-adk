@@ -27,6 +27,7 @@ SRC_URI_append = " \
   file://0001-pulsedirectsink-Render-buffers-relatively.patch \
   file://0001-Support-to-parse-MPEG2-AAC-Dual-Mono-Streams.patch \
   file://0001-Support-to-parse-MPEG4-AAC-Dual-Mono-Streams.patch \
+  file://0001-pulsedirectsrc-Async-queue-to-collect-PA-Buffers.patch \
 "
 
 SRC_URI[pulsesink-null-caps.md5] = "9db41a6c98cb66a040bcbc5400beb94e"
