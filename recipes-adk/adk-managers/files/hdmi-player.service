@@ -5,4 +5,5 @@ Requires=dbus-launch.service
 [Service]
 Type=simple
 EnvironmentFile=/tmp/dbus-session
-ExecStart=/usr/bin/loop_back_app
+EnvironmentFile=-/tmp/loop_back_app-hdmi_args
+ExecStart=/usr/bin/loop_back_app $ARG1
