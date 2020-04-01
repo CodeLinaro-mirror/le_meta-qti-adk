@@ -1,0 +1,104 @@
+From 286dfec245a5a11cfbd5b6698843dc0689fa395d Mon Sep 17 00:00:00 2001
+From: Rohan Baid <baid@codeaurora.org>
+Date: Tue, 25 Feb 2020 10:16:29 +0530
+Subject: [PATCH] Support to parse MPEG4 AAC Dual Mono Streams
+
+    - Added support to parse the MPEG4 AAC LOAS/ADTS Streams with channel
+      configuration as "0".
+---
+ gst/audioparsers/gstaacparse.c | 49 +++++++++++++++++-----------------
+ 1 file changed, 24 insertions(+), 25 deletions(-)
+
+diff --git a/gst/audioparsers/gstaacparse.c b/gst/audioparsers/gstaacparse.c
+index 60172c8..6a2d2e7 100644
+--- a/gst/audioparsers/gstaacparse.c
++++ b/gst/audioparsers/gstaacparse.c
+@@ -563,8 +563,9 @@ gst_aac_parse_read_audio_specific_config (GstAacParse * aacparse,
+     return FALSE;
+   *channels = loas_channels_table[channel_configuration];
+   GST_LOG_OBJECT (aacparse, "channel_configuration: %d", channel_configuration);
+-  if (!*channels)
+-    return FALSE;
++  /* Channel configuration can be "0" in case of ADTS/LOAS/LATM header.*/
++  /*if (!*channels)
++    return FALSE;*/
+ 
+   if (audio_object_type == 5 || audio_object_type == 29) {
+     extension_audio_object_type = 5;
+@@ -876,9 +877,6 @@ gst_aac_parse_detect_stream (GstAacParse * aacparse,
+   gboolean found = FALSE;
+   guint need_data_adts = 0, need_data_loas;
+   guint i = 0;
+-  /* Variable to send a signal/message on detecting MPEG-2 Dual Mono
+-   * AAC Stream */
+-  static int iSignalDualMono = 0;
+ 
+   GST_DEBUG_OBJECT (aacparse, "Parsing header data");
+ 
+@@ -925,25 +923,13 @@ gst_aac_parse_detect_stream (GstAacParse * aacparse,
+ 
+     /* Send a message to gst app to inform if the track played is a
+      * Dual Mono stream or not. This may not work playbin. */
+-    if (0 == iSignalDualMono)
++    if (0 == channels)
+     {
+-        iSignalDualMono = 1;
+-        if (0 == channels)
+-        {
+-            GST_DEBUG_OBJECT (aacparse, "Posting a isDualMono Msg\n");
+-            gst_element_post_message (GST_ELEMENT (aacparse),
+-                    gst_message_new_application (
+-                        GST_OBJECT (aacparse),
+-                        gst_structure_new_empty ("isDualMono")));
+-        }
+-        else
+-        {
+-            GST_DEBUG_OBJECT (aacparse, "Posting a notDualMono Msg\n");
+-            gst_element_post_message (GST_ELEMENT (aacparse),
+-                    gst_message_new_application (
+-                        GST_OBJECT (aacparse),
+-                        gst_structure_new_empty ("notDualMono")));
+-        }
++        GST_DEBUG_OBJECT (aacparse, "Posting a isDualMono Msg\n");
++        gst_element_post_message (GST_ELEMENT (aacparse),
++                gst_message_new_application (
++                    GST_OBJECT (aacparse),
++                    gst_structure_new_empty ("isDualMono")));
+     }
+     //if (!channels || !framesize) {
+     if (!framesize) {
+@@ -979,7 +965,18 @@ gst_aac_parse_detect_stream (GstAacParse * aacparse,
+       return FALSE;
+     }
+ 
+-    if (rate && channels) {
++    /* Send a message to gst app to inform if the track played is a
++     * Dual Mono stream or not. */
++    if (0 == channels)
++    {
++        GST_DEBUG_OBJECT (aacparse, "Posting a isDualMono Msg\n");
++        gst_element_post_message (GST_ELEMENT (aacparse),
++                gst_message_new_application (
++                    GST_OBJECT (aacparse),
++                    gst_structure_new_empty ("isDualMono")));
++    }
++    //if (rate && channels) {
++    if (rate) {
+       gst_base_parse_set_frame_rate (GST_BASE_PARSE (aacparse), rate,
+           aacparse->frame_samples, 2, 2);
+ 
+@@ -1395,8 +1392,10 @@ gst_aac_parse_handle_frame (GstBaseParse * parse,
+     /* see above */
+     frame->overhead = 3;
+ 
++    /*if (!gst_aac_parse_read_loas_config (aacparse, map.data, map.size, &rate,
++            &channels, NULL) || !rate || !channels) {*/
+     if (!gst_aac_parse_read_loas_config (aacparse, map.data, map.size, &rate,
+-            &channels, NULL) || !rate || !channels) {
++            &channels, NULL) || !rate) {
+       /* This is pretty normal when skipping data at the start of
+        * random stream (MPEG-TS capture for example) */
+       GST_DEBUG_OBJECT (aacparse, "Error reading LOAS config. Skipping.");
+-- 
+2.25.1
+
