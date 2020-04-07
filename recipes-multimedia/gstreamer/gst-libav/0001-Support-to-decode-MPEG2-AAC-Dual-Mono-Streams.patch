@@ -1,0 +1,58 @@
+From 032d8304271f2f14df6fcdb6b1e16ca856f63d64 Mon Sep 17 00:00:00 2001
+From: Rohan Baid <baid@codeaurora.org>
+Date: Fri, 3 Jan 2020 17:48:07 +0530
+Subject: [PATCH] Support to decode MPEG2 AAC Dual Mono Streams
+
+    - Added support to decode mpeg2 aac dual mono streams.
+---
+ .../ext/libav/libavcodec/aacdec_template.c    | 22 +++++++++++++++++++
+ 1 file changed, 22 insertions(+)
+
+diff --git a/gst-libs/ext/libav/libavcodec/aacdec_template.c b/gst-libs/ext/libav/libavcodec/aacdec_template.c
+index 082cc90..393ea27 100644
+--- a/gst-libs/ext/libav/libavcodec/aacdec_template.c
++++ b/gst-libs/ext/libav/libavcodec/aacdec_template.c
+@@ -2978,11 +2978,19 @@ static int parse_adts_frame_header(AACContext *ac, GetBitContext *gb)
+                 return ret;
+         } else {
+             ac->oc[1].m4ac.chan_config = 0;
++            av_log(ac->avctx, AV_LOG_ERROR, "May be dual Mono @ %d\n", __LINE__);
+             /**
+              * dual mono frames in Japanese DTV can have chan_config 0
+              * WITHOUT specifying PCE.
+              *  thus, set dual mono as default.
+              */
++            /* Version is determined by the bit after the sync word (of 12 bit size)
++             *  If the value is:
++             *      0 -- it is MPEG-4 AAC
++             *      1 -- it is MPEG-2 AAC
++             */
++            int version = ((gb->buffer[1] & 0x08) >> 3) ? 2: 4;
++            av_log(ac->avctx, AV_LOG_ERROR, "ac->dmono_mode=%d ac->oc[0].status=%d OC_NONE=%d version=%d gb->buffer[1]=%x\n", ac->dmono_mode, ac->oc[0].status, OC_NONE, version, gb->buffer[1]);
+             if (ac->dmono_mode && ac->oc[0].status == OC_NONE) {
+                 layout_map_tags = 2;
+                 layout_map[0][0] = layout_map[1][0] = TYPE_SCE;
+@@ -2993,6 +3001,20 @@ static int parse_adts_frame_header(AACContext *ac, GetBitContext *gb)
+                                      OC_TRIAL_FRAME, 0))
+                     return -7;
+             }
++            else if ((2 == version) && (ac->oc[0].status == OC_NONE)) {
++                av_log(ac->avctx, AV_LOG_ERROR, "@ line# %d\n", __LINE__);
++                layout_map_tags = 2;
++                layout_map[0][0] = layout_map[1][0] = TYPE_SCE;
++                layout_map[0][2] = layout_map[1][2] = AAC_CHANNEL_FRONT;
++                layout_map[0][1] = 0;
++                layout_map[1][1] = 1;
++                if (output_configure(ac, layout_map, layout_map_tags,
++                            OC_TRIAL_FRAME, 0))
++                {
++                    av_log(ac->avctx, AV_LOG_ERROR, "@ line# %d\n", __LINE__);
++                    return -7;
++                }
++            }
+         }
+         ac->oc[1].m4ac.sample_rate     = hdr_info.sample_rate;
+         ac->oc[1].m4ac.sampling_index  = hdr_info.sampling_index;
+-- 
+2.24.0
+
