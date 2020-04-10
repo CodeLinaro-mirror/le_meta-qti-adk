@@ -1,0 +1,222 @@
+From dcbc1f64b1426af20ccf6acc3f9852b3bd27885f Mon Sep 17 00:00:00 2001
+From: Jehan Bing <jbing@codeaurora.org>
+Date: Fri, 25 Sep 2020 10:57:51 -0700
+Subject: [PATCH] trace_log: Add packet tracing framework based on QTimer
+
+Signed-off-by: Jehan Bing <jbing@codeaurora.org>
+---
+ gst/Makefile.am |   4 +-
+ gst/trace_log.c | 126 ++++++++++++++++++++++++++++++++++++++++++++++++
+ gst/trace_log.h |  45 +++++++++++++++++
+ 3 files changed, 174 insertions(+), 1 deletion(-)
+ create mode 100644 gst/trace_log.c
+ create mode 100644 gst/trace_log.h
+
+diff --git a/gst/Makefile.am b/gst/Makefile.am
+index 78d10c23e..cf6bde07f 100644
+--- a/gst/Makefile.am
++++ b/gst/Makefile.am
+@@ -119,6 +119,7 @@ libgstreamer_@GST_API_VERSION@_la_SOURCES = \
+ 	gstutils.c		\
+ 	gstvalue.c		\
+ 	gstparse.c		\
++	trace_log.c		\
+ 	$(GST_REGISTRY_SRC)
+ 
+ # do not put files in the distribution that are generated
+@@ -232,7 +233,8 @@ gst_headers =			\
+ 	gstutils.h		\
+ 	gstvalue.h		\
+ 	gstregistry.h		\
+-	gstparse.h
++	gstparse.h		\
++	trace_log.h
+ 
+ libgstreamer_@GST_API_VERSION@include_HEADERS = $(gst_headers) math-compat.h
+ 
+diff --git a/gst/trace_log.c b/gst/trace_log.c
+new file mode 100644
+index 000000000..4f4a3d867
+--- /dev/null
++++ b/gst/trace_log.c
+@@ -0,0 +1,126 @@
++/* GStreamer
++ * Copyright (c) 2020, The Linux Foundation. All rights reserved.
++ *
++ * gst_trace_log.c: Packet tracing framerwork using ftrace
++ *
++ * This library is free software; you can redistribute it and/or 
++ * modify it under the terms of the GNU Library General Public 
++ * License as published by the Free Software Foundation; version 2.
++ *
++ * This library is distributed in the hope that it will be useful, 
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of 
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU 
++ * Library General Public License for more details.
++ *
++ * You should have received a copy of the GNU Library General Public 
++ * License along with this library; if not, write to the
++ * Free Software Foundation, Inc., 51 Franklin St, Fifth Floor,
++ * Boston, MA 02110-1301, USA.
++ */
++#include "trace_log.h"
++
++#include <errno.h>
++#include <fcntl.h>
++#include <stdio.h>
++#include <unistd.h>
++
++#if defined(__aarch64__)
++static guint64 ts_clock_now(void) {
++    guint64 ticks;
++    asm volatile("mrs %0, cntvct_el0"
++                 : "=r"(ticks));
++    // 1000000000(ns/s) / 19200000(tick/s) == 625/12 ns/tick
++    return (ticks * 625 / 12);
++}
++#elif defined(__arm__)
++static guint64 ts_clock_now(void) {
++    guint64 ticks;
++    asm volatile("mrrc p15, 1, %Q0, %R0, c14"
++                 : "=r"(ticks));
++    // 1000000000(ns/s) / 19200000(tick/s) == 625/12 ns/tick
++    return (ticks * 625 / 12);
++}
++#else
++#error Platform not supported
++#endif
++
++
++#define TRACE_CHECK_PERIOD ((guint64)1000000) // 1s in nsec
++
++static gboolean verify_open(gst_ttp_trace_log *log) {
++	guint64 now;
++
++    if (log == NULL) {
++        return FALSE;
++    }
++    if (log->fd >= 0) {
++        return TRUE;
++    }
++
++    now = ts_clock_now();
++    if ((now > log->last_checked) && ((now - log->last_checked) < TRACE_CHECK_PERIOD)) {
++        return FALSE;
++    }
++    log->last_checked = now;
++
++    log->fd = open("/sys/kernel/debug/tracing/instances/ttp/trace_marker", O_WRONLY);
++    return (log->fd >= 0);
++}
++
++void gst_ttp_trace_close(gst_ttp_trace_log *log) {
++    if ((log != NULL) && (log->fd >= 0)) {
++        close(log->fd);
++        log->fd = -1;
++        log->last_checked = 0;
++    }
++}
++
++ssize_t gst_ttp_trace_write(gst_ttp_trace_log *log, const char *fmt, ...) {
++    va_list ap;
++    char buf[256];
++    int len;
++    ssize_t count;
++
++    if (!verify_open(log)) {
++        errno = EBADF;
++        return -1;
++    }
++
++    va_start(ap, fmt);
++
++    errno = 0;
++    len = vsnprintf(buf, sizeof(buf), fmt, ap);
++    va_end(ap);
++    if (len < 0) {
++        // Assumes errno was set by printf
++        return -1;
++    }
++    if (((size_t)len) > sizeof(buf)) {
++        len = sizeof(buf);
++    }
++    count = write(log->fd, buf, (size_t)len);
++    if (count < 0) {
++        int old_errno = errno;
++        gst_ttp_trace_close(log);
++        errno = old_errno;
++        return -1;
++    }
++    if (count != len) {
++        gst_ttp_trace_close(log);
++        return 0;
++    }
++    return 1;
++}
++
++ssize_t gst_ttp_trace_newstream(gst_ttp_trace_log *log, const char *sink_name) {
++    return gst_ttp_trace_write(log, "s=%s new_stream", sink_name);
++}
++
++ssize_t gst_ttp_trace_ts(gst_ttp_trace_log *log, const char *sink_name, GstClockTime ts, GstClockTime duration, size_t length) {
++    return gst_ttp_trace_write(log, "s=%s ts=%" G_GUINT64_FORMAT " d=%" G_GUINT64_FORMAT " ltime=%" G_GINT64_FORMAT " sz=%zu",
++        sink_name,
++        (ts / 1000), // nsec -> usec
++        (duration / 1000), // nsec -> usec
++        (ts_clock_now() / 1000), // nsec -> usec
++        length);
++}
+diff --git a/gst/trace_log.h b/gst/trace_log.h
+new file mode 100644
+index 000000000..944fc8caf
+--- /dev/null
++++ b/gst/trace_log.h
+@@ -0,0 +1,45 @@
++/* GStreamer
++ * Copyright (c) 2020, The Linux Foundation. All rights reserved.
++ *
++ * gst_trace_log.h: Packet tracing framerwork using ftrace
++ *
++ * This library is free software; you can redistribute it and/or
++ * modify it under the terms of the GNU Library General Public
++ * License as published by the Free Software Foundation; version 2.
++ *
++ * This library is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
++ * Library General Public License for more details.
++ *
++ * You should have received a copy of the GNU Library General Public
++ * License along with this library; if not, write to the
++ * Free Software Foundation, Inc., 51 Franklin St, Fifth Floor,
++ * Boston, MA 02110-1301, USA.
++ */
++#ifndef __GST_TRACE_LOG_H__
++#define __GST_TRACE_LOG_H__
++
++#include "gstclock.h"
++
++G_BEGIN_DECLS
++
++struct _gst_ttp_trace_log {
++    int fd;
++    guint64 last_checked;
++};
++typedef struct _gst_ttp_trace_log gst_ttp_trace_log;
++
++#define GST_TTP_TRACE_LOG_STATIC_INIT \
++    ((gst_ttp_trace_log){.fd = -1, .last_checked = 0})
++
++
++void gst_ttp_trace_close(gst_ttp_trace_log *log);
++ssize_t gst_ttp_trace_write(gst_ttp_trace_log *log, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
++
++ssize_t gst_ttp_trace_newstream(gst_ttp_trace_log *log, const char *element_name);
++ssize_t gst_ttp_trace_ts(gst_ttp_trace_log *log, const char *element_name, GstClockTime ts, GstClockTime duration, size_t length);
++
++G_END_DECLS
++
++#endif /* __GST_TRACE_LOG_H__ */
+-- 
+2.29.0
+
