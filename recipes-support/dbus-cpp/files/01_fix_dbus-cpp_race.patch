@@ -1,0 +1,50 @@
+From 1604921b6144b0c001f7126ace263ab5dc6377f0 Mon Sep 17 00:00:00 2001
+From: Adam Brosan-Seldevig <abrosans@codeaurora.org>
+Date: Wed, 29 Apr 2020 16:14:47 +0100
+Subject: [PATCH 1/1] Create patch for dbus-cpp to solve race condition
+
+Create a patch that makes dbus-cpp check the atomic
+dbus-cpp pending call state before calling the
+steal_reply method to check it has not already
+been completed. This solves an apparent race
+condition when dbus method-replies, for
+asynchronous calls, complete very quickly.
+
+---
+ src/core/dbus/pending_call_impl.h | 13 +++++++++----
+ 1 file changed, 9 insertions(+), 4 deletions(-)
+
+diff --git a/src/core/dbus/pending_call_impl.h b/src/core/dbus/pending_call_impl.h
+index 7933457..911ea53 100644
+--- a/src/core/dbus/pending_call_impl.h
++++ b/src/core/dbus/pending_call_impl.h
+@@ -93,8 +93,10 @@ private:
+
+         // We synchronize to avoid races on construction.
+         std::lock_guard<std::mutex> lg{wrapper->pending_call->guard};
+-        // And we only steal the reply if the call actually completed.
+-        if (is_pending_call_completed(call))
++        // And we only steal the reply if the call actually completed in libdbus
++        // (is_pending_call_completed) but not yet in dbus-cpp (pending_call->state),
++        // i.e. it hasn't been handled by create() yet
++        if (is_pending_call_completed(call) && (wrapper->pending_call->state.load() != State::completed))
+             if (nullptr != (scope.message = dbus_pending_call_steal_reply(call)))
+                 wrapper->pending_call->notify_locked(Message::from_raw_message(scope.message));
+     }
+@@ -163,8 +165,11 @@ public:
+             throw std::runtime_error("Error setting up pending call notification.");
+         }
+
+-        // And here comes the beauty of libdbus, and its racy architecture:
+-        if (is_pending_call_completed(call))
++        // And here comes the beauty of libdbus, and its racy architecture. Only steal
++        // the reply if the call already completed in libdbus (and possibly before
++        // the callback was setup) but not yet in dbus-cpp  (pending_call->state), i.e. it
++        // hasn't been handled by on_pending_call_completed() yet:
++        if (is_pending_call_completed(call) && (result->state.load() != State::completed))
+         {
+             // We took too long while setting up the pending call notification.
+             // For that we now have to inject the message here.
+--
+2.7.4
+
