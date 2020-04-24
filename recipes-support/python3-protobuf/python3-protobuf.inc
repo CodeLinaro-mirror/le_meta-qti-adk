@@ -22,7 +22,6 @@ RDEPENDS_${PN} += " \
     ${PYTHON_PN}-numbers \
     ${PYTHON_PN}-pkgutil \
     ${PYTHON_PN}-six \
-    ${PYTHON_PN}-unittest \
 "
 
 # For usage in other recipies when compiling protobuf files.
