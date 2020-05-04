@@ -4,8 +4,10 @@ DEPENDS = "gstreamer1.0 \
            glib-2.0 \
            libsystemdq \
            adk-config \
+           audio-qap-wrapper \
            configdb \
            gtest"
+DEPENDS_append_qcs40x = " audio-melod-gst-noship"
 LICENSE = "BSD-3-Clause"
 LIC_FILES_CHKSUM = "file://${COREBASE}/meta/files/common-licenses/${LICENSE};md5=550794465ba0ec5312d6919e203a55f9"
 
