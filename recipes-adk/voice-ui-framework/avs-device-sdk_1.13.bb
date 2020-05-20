@@ -24,7 +24,7 @@ do_install_append () {
     cp -r ${S}/ThirdParty/rapidjson/rapidjson-1.1.0/include/* ${D}/usr/include/.
 }
 
-DEPENDS += "gcc (>= 4.8) cmake (>= 3.0) openssl (>= 1.0.2) curl (>= 7.44.0)"
+DEPENDS += "openssl (>= 1.0.2) curl (>= 7.44.0)"
 DEPENDS += "gstreamer1.0 gstreamer1.0-plugins-base gstreamer1.0-plugins-good"
 
 # Specify any options you want to pass to cmake using EXTRA_OECMAKE:
