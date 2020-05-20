@@ -1,6 +1,11 @@
 #!/bin/sh
 
 ADK_CONFIG=/data/adk.audiomanager.db
+SPEAKER_KEY=audio.manager.sink.0.speaker
+HDMI_KEY=audio.manager.sink.0.hdmi_out
+OPTICAL_KEY=audio.manager.sink.0.spdif_optical
+COAXIAL_KEY=audio.manager.sink.0.spdif_coaxial
+BT_KEY=audio.manager.sink.0.bt
 
 # Need to re-visit the need of normal mode. Since there is no "normal
 # latency" sink with TTP support (no "offload0-ttp" sink), we alway use
@@ -13,16 +18,46 @@ ADK_CONFIG=/data/adk.audiomanager.db
 #else
 #	main_sink="offload_ll"
 #fi
+if [ "$(adkcfg -f $ADK_CONFIG read $SPEAKER_KEY 2>/dev/null)" != "UNSUPPORTED" ];then
+    speaker_enabled="true"
+else
+    speaker_enabled="false"
+fi
+if [ "$(adkcfg -f $ADK_CONFIG read $HDMI_KEY 2>/dev/null)" != "UNSUPPORTED" ] ;then
+    hdmi_enabled="true"
+else
+    hdmi_enabled="false"
+fi
+if [ "$(adkcfg -f $ADK_CONFIG read $OPTICAL_KEY 2>/dev/null)" != "UNSUPPORTED" ];then
+    optical_enabled="true"
+else
+    optical_enabled="false"
+fi
+if [ "$(adkcfg -f $ADK_CONFIG read $COAXIAL_KEY 2>/dev/null)" != "UNSUPPORTED" ];then
+    coaxial_enabled="true"
+else
+    coaxial_enabled="false"
+fi
+if [ "$(adkcfg -f $ADK_CONFIG read $BT_KEY 2>/dev/null)" != "UNSUPPORTED" ];then
+    bt_enabled="true"
+else
+    bt_enabled="false"
+fi
 
 main_sink="offload_ll"
 
 # Pre-existing sinks
 if [ $timestamp_mode == "true" ]; then
-	create_extern_sink offload_ll "offload-low-latency-ttp"
+    create_extern_sink offload_ll "offload-low-latency-ttp"
 else
-	create_extern_sink offload_ll "offload-low-latency"
+    create_extern_sink offload_ll "offload-low-latency"
 fi
 create_extern_sink offload0
+
+# TO DO:: uncomment following once offload-spdif-out-optical-ttp and
+# offload-spdif-out-coaxial-ttp sinks are available in build
+#create_extern_sink spdif_optical "offload-spdif-out-optical-ttp"
+#create_extern_sink spdif_coaxial "offload-spdif-out-coaxial-ttp"
 
 # BT sink proxy/placeholder
 create_sink bt_proxy "module-null-sink"
@@ -38,6 +73,7 @@ set_sink_param bt_proxy_remap "channels" "2"
 set_sink_param bt_proxy_remap "master_channel_map" "front-left,front-right"
 set_sink_param bt_proxy_remap "channel_map" "front-left,front-right"
 
+
 # HDMI Tx sink proxy/placeholder
 create_sink hdmi_proxy "module-null-sink"
 set_sink_param hdmi_proxy "channels" "2"
@@ -52,11 +88,50 @@ set_sink_param hdmi_proxy_remap "channels" "2"
 set_sink_param hdmi_proxy_remap "master_channel_map" "front-left,front-right"
 set_sink_param hdmi_proxy_remap "channel_map" "front-left,front-right"
 
+
+# TO DO:: Remove spdif-proxy once offload-spdif sink is available in build
+create_sink spdif_optical "module-null-sink"
+set_sink_param spdif_optical "channels" "2"
+set_sink_param spdif_optical "channel_map" "front-left,front-right"
+set_sink_param spdif_optical "timestamp_mode" "$timestamp_mode"
+
+# SPDIF sink remap (anchor point)
+create_sink spdif_optical_remap "module-remap-sink" child_param="master"
+add_sink_child spdif_optical_remap spdif_optical
+set_sink_param spdif_optical_remap "remix" "no"
+set_sink_param spdif_optical_remap "channels" "2"
+set_sink_param spdif_optical_remap "master_channel_map" "front-left,front-right"
+set_sink_param spdif_optical_remap "channel_map" "front-left,front-right"
+
+# TO DO:: Remove spdif-proxy once offload-spdif sink is available in build
+create_sink spdif_coaxial "module-null-sink"
+set_sink_param spdif_coaxial "channels" "2"
+set_sink_param spdif_coaxial "channel_map" "front-left,front-right"
+set_sink_param spdif_coaxial "timestamp_mode" "$timestamp_mode"
+
+# SPDIF sink remap (anchor point)
+create_sink spdif_coaxial_remap "module-remap-sink" child_param="master"
+add_sink_child spdif_coaxial_remap spdif_coaxial
+set_sink_param spdif_coaxial_remap "remix" "no"
+set_sink_param spdif_coaxial_remap "channels" "2"
+set_sink_param spdif_coaxial_remap "master_channel_map" "front-left,front-right"
+set_sink_param spdif_coaxial_remap "channel_map" "front-left,front-right"
+
 # Combine sink for stereo (downmixed) audio in case it is needed later
 # by other helper scripts
 create_sink stereo_downmix "module-combine-sink" child_param="slaves"
-add_sink_child stereo_downmix bt_proxy_remap
-add_sink_child stereo_downmix hdmi_proxy_remap
+if [ $hdmi_enabled == "true" ]; then
+    add_sink_child stereo_downmix hdmi_proxy_remap
+fi
+if [ $optical_enabled == "true" ]; then
+    add_sink_child stereo_downmix spdif_optical_remap
+fi
+if [ $coaxial_enabled == "true" ]; then
+    add_sink_child stereo_downmix spdif_coaxial_remap
+fi
+if [ $bt_enabled == "true" ]; then
+    add_sink_child stereo_downmix bt_proxy_remap
+fi
 set_sink_param stereo_downmix "channels" "2"
 set_sink_param stereo_downmix "channel_map" "front-left,front-right"
 [ $timestamp_mode == "true" ] && set_sink_param stereo_downmix "adjust_time" "0"
@@ -67,17 +142,19 @@ add_sink_child user_config_remap "$main_sink"
 
 # Global combine sink (splitter_music)
 create_sink splitter_music "module-combine-sink" child_param="slaves"
-add_sink_child splitter_music user_config_remap
 add_sink_child splitter_music stereo_downmix
+if [ $speaker_enabled == "true" ]; then
+    add_sink_child splitter_music user_config_remap
+fi
 [ $timestamp_mode == "true" ] && set_sink_param splitter_music "adjust_time" "0"
 
 # Add group-manager
 if [ $timestamp_mode == "true" ]; then
-	# name constructed by sink, so don't set a name for that PA parameter
-	create_sink group_manager "module-group-manager" name_param="_none_" child_param="master"
-	add_sink_child group_manager splitter_music
+    # name constructed by sink, so don't set a name for that PA parameter
+    create_sink group_manager "module-group-manager" name_param="_none_" child_param="master"
+    add_sink_child group_manager splitter_music
 
-	set_default_sink group_manager
+    set_default_sink group_manager
 else
-	set_default_sink splitter_music
+    set_default_sink splitter_music
 fi
