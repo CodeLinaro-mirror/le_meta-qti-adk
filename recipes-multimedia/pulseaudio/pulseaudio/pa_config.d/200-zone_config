@@ -128,8 +128,8 @@ then
 	set_sink_param downmix_proxy "timestamp_mode" "$timestamp_mode"
 
 	# Create downmix_remap
-	create_sink downmix_remap "module-remap-sink"
-	set_sink_child downmix_remap "master" $downmix_master
+	create_sink downmix_remap "module-remap-sink" child_param="master"
+	add_sink_child downmix_remap $downmix_master
 	set_sink_param downmix_remap "remix" "no"
 	set_sink_param downmix_remap "channels" "2"
 	set_sink_param downmix_remap "master_channel_map" "$intra_i2s_channel_list"

@@ -31,8 +31,8 @@ set_sink_param bt_proxy "channel_map" "front-left,front-right"
 set_sink_param bt_proxy "timestamp_mode" "$timestamp_mode"
 
 # BT sink remap (anchor point)
-create_sink bt_proxy_remap "module-remap-sink"
-set_sink_child bt_proxy_remap "master" bt_proxy
+create_sink bt_proxy_remap "module-remap-sink" child_param="master"
+add_sink_child bt_proxy_remap bt_proxy
 set_sink_param bt_proxy_remap "remix" "no"
 set_sink_param bt_proxy_remap "channels" "2"
 set_sink_param bt_proxy_remap "master_channel_map" "front-left,front-right"
@@ -45,8 +45,8 @@ set_sink_param hdmi_proxy "channel_map" "front-left,front-right"
 set_sink_param hdmi_proxy "timestamp_mode" "$timestamp_mode"
 
 # HDMI sink remap (anchor point)
-create_sink hdmi_proxy_remap "module-remap-sink"
-set_sink_child hdmi_proxy_remap "master" hdmi_proxy
+create_sink hdmi_proxy_remap "module-remap-sink" child_param="master"
+add_sink_child hdmi_proxy_remap hdmi_proxy
 set_sink_param hdmi_proxy_remap "remix" "no"
 set_sink_param hdmi_proxy_remap "channels" "2"
 set_sink_param hdmi_proxy_remap "master_channel_map" "front-left,front-right"
@@ -54,29 +54,28 @@ set_sink_param hdmi_proxy_remap "channel_map" "front-left,front-right"
 
 # Combine sink for stereo (downmixed) audio in case it is needed later
 # by other helper scripts
-create_sink stereo_downmix "module-combine-sink"
-set_sink_auto stereo_downmix
-set_sink_child stereo_downmix "slaves" bt_proxy_remap
+create_sink stereo_downmix "module-combine-sink" child_param="slaves"
+add_sink_child stereo_downmix bt_proxy_remap
 add_sink_child stereo_downmix hdmi_proxy_remap
 set_sink_param stereo_downmix "channels" "2"
 set_sink_param stereo_downmix "channel_map" "front-left,front-right"
 [ $timestamp_mode == "true" ] && set_sink_param stereo_downmix "adjust_time" "0"
 
 # Local playback remap sink
-create_sink user_config_remap "module-remap-sink"
-set_sink_child user_config_remap "master" "$main_sink"
+create_sink user_config_remap "module-remap-sink" child_param="master"
+add_sink_child user_config_remap "$main_sink"
 
 # Global combine sink (splitter_music)
-create_sink splitter_music "module-combine-sink"
-set_sink_child splitter_music "slaves" user_config_remap
+create_sink splitter_music "module-combine-sink" child_param="slaves"
+add_sink_child splitter_music user_config_remap
 add_sink_child splitter_music stereo_downmix
 [ $timestamp_mode == "true" ] && set_sink_param splitter_music "adjust_time" "0"
 
 # Add group-manager
 if [ $timestamp_mode == "true" ]; then
-	create_sink group_manager "module-group-manager"
-	set_sink_name group_manager "" "group_manager" # name constructed by sink, so don't set a name for that PA parameter
-	set_sink_child group_manager "master" splitter_music
+	# name constructed by sink, so don't set a name for that PA parameter
+	create_sink group_manager "module-group-manager" name_param="_none_" child_param="master"
+	add_sink_child group_manager splitter_music
 
 	set_default_sink group_manager
 else

@@ -1,0 +1,75 @@
+#!/bin/sh
+
+# To store the sinks accessible from the top (before optimization), so we can
+# later list the sinks that are not reachable
+local reachable=" "
+
+# Optimize the graph by revoming unnecessary sinks. For a given sid, returns:
+# - the sid if the sink is still needed
+# - empty string if the branch should trimmed (e.g. combine-sink with no slave,
+#   or filter sinks with no master)
+# - replacement sid (e.g. combine-sink with only one slave)
+#
+# use "optimize_result for the result instead of a more common "printf" or "echo"
+# because we would need to use "$(...)" to call optimize(), which creates a
+# sub-shell # and so any modification of variables done inside optimize() will
+# be lost after it returns
+local optimize_result
+optimize() {
+	local sid="$1"
+	local child
+	local children_new=" "
+	local children_count
+	local module
+
+	reachable="$reachable$sid "
+
+	# No children parameter -> root sink -> keep
+	[ -n "$(get_sink_param_name "$sid" children)" ] || { optimize_result=$sid; return; }
+
+	# Optimize the children (in case some need to be trimmed
+	for child in $(get_sink_param_value "$sid" children); do
+		optimize $child
+		children_new="$children_new$optimize_result "
+	done
+	set_sink_param_value "$sid" children "$children_new"
+
+	# Filter sink with no children -> remove
+	children_count=$(printf "%s" "$children_new" | wc -w)
+	[ "$children_count" -ne 0 ] || { log "Optimize: remove dead filter: %s" "$sid"; optimize_result=""; return; }
+
+	# Filter sink other than combine-sink -> keep
+	eval module=\"\$pa_${sid}_module\"
+	[ "$module" == "module-combine-sink" ] || { optimize_result=$sid; return; }
+
+	if [ "$children_count" -eq 1 ]; then
+		# Combine-sink with 1 child -> use the child
+		# (No quote around children_new so that the leading and trailing
+		# spaces get removed
+		log "Optimize: shunt combine: %s" "$sid"
+		optimize_result=$children_new
+		return
+	else
+		# Combine-sink with 2+ children -> keep
+		optimize_result=$sid
+		return
+	fi
+}
+
+local sid
+local new_toplevels=" "
+for sid in $pa_toplevels; do
+	optimize $sid
+	new_toplevels="$new_toplevels$optimize_result "
+done
+pa_toplevels="$new_toplevels"
+
+if [ -n "$pa_default" ]; then
+	optimize $pa_default
+	pa_default=$optimize_result
+fi
+
+for sid in $pa_sinks; do
+	[ "${reachable/ $sid /}" == "$reachable" ] || continue
+	log "Optimize: unreachable $sid"
+done

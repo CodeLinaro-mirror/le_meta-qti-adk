@@ -12,17 +12,20 @@ set -e
 
 # - sid = sink ID. It must be a valid shell variable name (and this is
 #   the reason for using a sid instead of the sink name). "sinks",
-#   "default" and "done" are reserved sid (see below).
+#   "toplevels", "default" and "done" are reserved sid (see below).
 # - pid = parameter ID. It must be a valid shell variable name (and this
 #   is the reason for using a pid instead of a parameter name). "name"
-#   and "children" are special pids (see below). "module", "params" and
-#   "auto" are reserved pids (see below)
+#   and "children" are special pids (see below). "module", "params" are
+#   reserved pids (see below)
 #
 # sid and pid are used to construct shell variables.
 #
 # Variables:
 # - pa_sinks: space separated list of all the sids (See note about
 #   leading and trailing spaces below)
+# - pa_toplevels: space separated list of sids for top-level sinks.
+#   Only the top-level and default sinks, as well as their children,
+#   will be written to the PA config file.
 # - pa_default: sid of the default PA sink
 # - pa_done: if set (non-empty), it will skip the processing of the
 #   remaining helper scripts. Typically used when a mode is exclusive
@@ -37,9 +40,6 @@ set -e
 # - pa_<sid>_params=<list of pid>, space separated list all the parameters
 #   associated to a sink (See note about leading and trailing spaces
 #   below)
-# - pa_<sid>_auto=1, the sink will only be added to PulseAudio config file
-#   if it is referenced by a parent. This allows to create sinks in case
-#   they will be needed later by some other helper script.
 # - pa_<sid>_<pid>_n=<param name>, name of a sink parameter
 # - pa_<sid>_<pid>_v=<param name>, value of a sink parameter
 #
@@ -67,6 +67,9 @@ set -e
 #   "set_sink_name <sid>") was used. If the name or the PA parameter
 #   name is different, then explicitly call set_sink_name
 
+pa_sinks=" "
+pa_toplevels=" "
+
 die() {
 	printf "%s\n" "$1" >&2
 	exit 1
@@ -74,6 +77,13 @@ die() {
 
 warn() {
 	printf "%s\n" "$1" >&2
+}
+
+log() {
+	local fmt="$1"
+	shift
+
+	printf "$fmt\n" "$@" >&2
 }
 
 usage() {
@@ -118,20 +128,46 @@ restart_pa() {
 	fi
 }
 
+# create_sink <sid> <module> [name=<name>] [name_param=<name>] [child_param=<name>] [toplevel=true]
+# - name: name of the sink. If not set, <sid> will be used
+# - name_param: name of the module parameter for the name. If not set,
+#   "sink_name" will be used. Use the special name "_none_" if the
+#   sink has no name parameter (e.g. module-loopback or group-manager)
+# - child_param: name of the module parameter for the downstream sinks
+#   typically "master" or "slaves" for combine-sink. Only for filter
+#   sink. During optimization, filter sinks without a downstream sink
+#   will be remove. Combine-sink with only one slave will be removed and
+#   the slave will be attached to the upstream sink.
+# - toplevel: non-toplevel stream not attached to another sink will be
+#   removed during the optimization.
 create_sink() {
 	local sid="$1"
 	local module="$2"
 
-	[ "$sid" != "sinks" ] && [ "$sid" != "default" ] && [ "$sid" != "done" ] || die "$sid: '$sid' is a reserved sid"
+	# explicit "local" since we'll assign it later and it may not be in the
+	# list of parameters (i.e. it won't be made local via the "eval local ..."
+	# below)
+	local name_param
+
+	# create local variable for remaining "<name>=<val>" parameters
+	shift 2
+	eval local "$@"
+
+	[ "$sid" != "sinks" ] && [ "$sid" != "default" ] && [ "$sid" != "done" ] && [ "$sid" != "toplevel" ] || die "$sid: '$sid' is a reserved sid"
 
 	eval pa_${sid}_module=\"\$module\"
 
-	if [ "$pa_sinks" == "${pa_sinks/ $sid /}" ]; then
-		[ -n "$pa_sinks" ] || pa_sinks=" "
-		pa_sinks="$pa_sinks$sid "
-	fi
+	pa_sinks="$pa_sinks$sid "
+	[ "$toplevel" != "true" ] || pa_toplevels="$toplevels$sid "
 
-	set_sink_name $sid "sink_name" "$sid"
+	[ -z "$child_param" ] || set_sink_param "$sid" children "$child_param" " "
+
+	if [ -z "$name_param" ]; then
+		name_param="sink_name"
+	elif [ "$name_param" == "_none_" ]; then
+		name_param=""
+	fi
+	set_sink_param "$sid" name "$name_param" "${name:-$sid}"
 }
 
 # For convenience, if the PA name is the same as the sid, it can be
@@ -184,10 +220,26 @@ get_sink_param_name() {
 	eval printf %s  \"\$pa_${sid}_${pid}_n\"
 }
 
+set_sink_param_name() {
+	local sid="$1"
+	local pid="$2"
+	local name="$3"
+
+	eval pa_${sid}_${pid}_n=\"\$name\"
+}
+
 get_sink_param_value() {
 	local sid="$1"
 	local pid="$2"
 	eval printf %s  \"\$pa_${sid}_${pid}_v\"
+}
+
+set_sink_param_value() {
+	local sid="$1"
+	local pid="$2"
+	local value="$3"
+
+	eval pa_${sid}_${pid}_v=\"\$value\"
 }
 
 set_sink_param() {
@@ -199,7 +251,7 @@ set_sink_param() {
 	[ "$pid" != "params" ] && [ "$pid" != "module" ] || die "$sid: '$pid' is a reserved pid"
 
 	if [ $# -eq 3 ]; then
-		name="$2"
+		name="$pid"
 		value="$3"
 	else
 		name="$3"
@@ -219,44 +271,15 @@ remove_sink_param() {
 	set_sink_params "$sid" "${params/ $pid / }"
 }
 
-# convenient function for setting the name. 3 way to call it
-# - set_sink_name <sid>
-#   assume the name of the parameter is "sink_name" and the PA name is
-#   the same as the sid
-# - set_sink_name <sid> <name>
-#   assume the name of the parameter is "sink_name" and the PA name as
-#   passed as a parameter
-# - set_sink_name <sid> <param name> <name>
-#   doesn't make any assumptions
-set_sink_name() {
+# Convenient function to reset the children of a sink
+reset_sink_child() {
 	local sid="$1"
-	local name
-	local value
+	local child="$2"
 
-	if [ $# -eq 1 ]; then
-		name="sink_name"
-		value="$sid"
-	elif [ $# -eq 2 ]; then
-		name="sink_name"
-		value="$2"
-	else
-		name="$2"
-		value="$3"
-	fi
-	set_sink_param "$sid" name "$name" "$value"
+	set_sink_param "$sid" children "$(get_sink_param_name $sid children)" " $child "
 }
 
-# Convenient function to set the first child of a sink
-set_sink_child() {
-	local sid="$1"
-	local name="$2"
-	local value="$3"
-
-	set_sink_param "$sid" children "$name" " $value "
-}
-
-# Convenient function to add more children to a sink. The sink must
-# already have at least one child
+# Convenient function to add more children to a sink
 add_sink_child() {
 	local sid="$1"
 	local child="$2"
@@ -274,7 +297,6 @@ remove_sink_child() {
 	local children="$(get_sink_param_value $sid children)"
 
 	children="${children/ $child / }"
-
 	set_sink_param "$sid" children "$(get_sink_param_name $sid children)" "$children"
 }
 
@@ -289,7 +311,6 @@ write_line() {
 
 write_sink() {
 	local sid="$1"
-	local required="$2"
 	local sink_cfg
 	local module
 	local child
@@ -304,10 +325,6 @@ write_sink() {
 		# extern sink, ignore
 		return 0
 	fi
-
-	# Check if it's an "auto" sink, i.e. only added if it has an upstream
-	eval auto=\"\$pa_${sid}_auto\"
-	[ "${required:-0}" -eq 1 ] || [ "${auto:-0}" -ne 1 ] || return 0
 
 	# unset the module value, effectively converting the sink to extern
 	# so that we won't save it again if another sink references it
@@ -334,7 +351,7 @@ write_sink() {
 		first=0
 		for child in $(get_sink_param_value "$sid" children); do
 			val=$(get_sink_param_value "$child" name)
-			[ -n "$val" ] || die "$sid: child $child has no name or child doesn't exist"
+			[ -n "$val" ] || die "$sid: child '$child' has no name or child doesn't exist"
 			if [ $first -eq 0 ]; then
 				first=1
 			else
@@ -364,13 +381,12 @@ write_config() {
 	# outputs)
 	exec 3> "$PULSE_TMP"
 
-	for sid in $pa_sinks; do
+	for sid in $pa_toplevels; do
 		write_sink $sid
 	done
 
 	if [ -n "$pa_default" ]; then
-		# In case the default sink was marked as "auto"
-		write_sink $pa_default 1
+		write_sink $pa_default
 
 		eval name=\"\$pa_${pa_default}_name_v\"
 		[ -n "$name" ] || die "$pa_default: no name or doesn't exist"
