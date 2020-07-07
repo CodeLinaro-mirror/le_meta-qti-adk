@@ -11,11 +11,15 @@ LIC_FILES_CHKSUM = "file://LICENSE.md;md5=22bf216f3077c279aed7b36b1fa9e6d1"
 branch_iotivity ?= "1.3-rel"
 SRCREV ?= "633dc231b8d9967520627528a92506efca7cebcd"
 url_iotivity ?= "git://github.com/iotivity/iotivity.git;destsuffix=${S};branch=${branch_iotivity};protocol=http"
-SRC_URI += "${url_iotivity}"
-SRC_URI += "file://01_build_config.patch"
-SRC_URI += "file://01_iotivity_pc.patch"
-SRC_URI += "file://02_observer_id_cleanup.patch"
-SRC_URI += "file://03_async_rx_thread.patch"
+SRC_URI += "\
+  ${url_iotivity}\
+  file://01_build_config.patch\
+  file://01_iotivity_pc.patch\
+  file://02_observer_id_cleanup.patch\
+  file://03_async_rx_thread.patch\
+  file://04_mcast_membership_drop.patch\
+"
+
 
 url_tinycbor = "git://github.com/01org/tinycbor.git"
 SRCREV_tinycbor = "31c7f81d45d115d2007b1c881cbbd3a19618465c"
