@@ -1,0 +1,263 @@
+From 3d2f8cc6fd98fbd2f20230f406df65848dea2442 Mon Sep 17 00:00:00 2001
+From: Jehan Bing <jbing@codeaurora.org>
+Date: Thu, 9 Jul 2020 11:09:56 -0700
+Subject: [PATCH] Fix multicast membership leak on removal of network interface
+
+IoTivity was never leaving a multicast group and the linux kernel does
+not remove that membership from a socket even when the interface is
+removed (not just down, e.g. network driver unloaded).
+
+This caused IoTivity to reach the limit on the number of groups (20 by
+default) if interfaces were recreated often enough (e.g. QCMAP reloading
+the wifi driver) and thus caused the device to no longer be discoverable.
+
+To fix, keep track of which interface has been added to a multicast group
+and automatically leave the group when that interface doesn't exist
+anymore.
+
+Note that the existing interface management is quite messy (in particular
+the handling of IPv4 vs IPv6 seems incomplete), so use a separate list.
+---
+ .../connectivity/src/ip_adapter/caipserver.c  | 149 ++++++++++++++++--
+ 1 file changed, 138 insertions(+), 11 deletions(-)
+
+diff --git a/resource/csdk/connectivity/src/ip_adapter/caipserver.c b/resource/csdk/connectivity/src/ip_adapter/caipserver.c
+index 8d906a100..96c363545 100644
+--- a/resource/csdk/connectivity/src/ip_adapter/caipserver.c
++++ b/resource/csdk/connectivity/src/ip_adapter/caipserver.c
+@@ -1,4 +1,6 @@
+ /* ****************************************************************
++ * Copyright (c) 2020 The Linux Foundation. All rights reserved.
++ * Not a Contribution
+  *
+  * Copyright 2014 Samsung Electronics All Rights Reserved.
+  *
+@@ -85,6 +87,15 @@
+ 
+ #define SELECT_TIMEOUT 1     // select() seconds (and termination latency)
+ 
++typedef struct
++{
++    uint32_t index;
++    uint16_t family;
++    size_t gcGen;
++} McastMembership_t;
++static u_arraylist_t *g_mcastList = NULL;
++static size_t g_gcGen = 0;
++
+ #define IPv4_MULTICAST     "224.0.1.187"
+ static struct in_addr IPv4MulticastAddress = { 0 };
+ 
+@@ -156,6 +167,7 @@ static void CAEventReturned(CASocketFd_t socket);
+ #endif
+ 
+ static CAResult_t CAReceiveMessage(CASocketFd_t fd, CATransportFlags_t flags);
++static void CAProcessDelInterface();
+ 
+ static void CACloseFDs()
+ {
+@@ -273,9 +285,12 @@ static void CASelectReturned(fd_set *readFds, int ret)
+         else if ((caglobals.ip.netlinkFd != OC_INVALID_SOCKET) && FD_ISSET(caglobals.ip.netlinkFd, readFds))
+         {
+             OIC_LOG_V(DEBUG, TAG, "Netlink event detacted");
+-            u_arraylist_t *iflist = CAFindInterfaceChange();
++            CAFindInterfaceChange();
++            u_arraylist_t *iflist = CAIPGetInterfaceInformation(0);
+             if (iflist)
+             {
++                g_gcGen++;
++                // Register existing interfaces
+                 size_t listLength = u_arraylist_length(iflist);
+                 for (size_t i = 0; i < listLength; i++)
+                 {
+@@ -286,6 +301,9 @@ static void CASelectReturned(fd_set *readFds, int ret)
+                     }
+                 }
+                 u_arraylist_destroy(iflist);
++
++                // Remove obsolete interfaces
++                CAProcessDelInterface();
+             }
+             break;
+         }
+@@ -1128,6 +1146,34 @@ static void applyMulticastToInterface4(uint32_t ifindex)
+     }
+ }
+ 
++static void removeMulticastToInterface4(uint32_t ifindex)
++{
++    if (!caglobals.ip.ipv4enabled)
++    {
++        return;
++    }
++
++#if defined(USE_IP_MREQN)
++    struct ip_mreqn mreq = {.imr_multiaddr = IPv4MulticastAddress,
++        .imr_address.s_addr = htonl(INADDR_ANY),
++        .imr_ifindex = ifindex};
++#else
++    struct ip_mreq mreq = {.imr_multiaddr.s_addr = IPv4MulticastAddress.s_addr,
++        .imr_interface.s_addr = htonl(ifindex)};
++#endif
++
++    int ret = setsockopt(caglobals.ip.m4.fd, IPPROTO_IP, IP_DROP_MEMBERSHIP, OPTVAL_T(&mreq), sizeof(mreq));
++    if (OC_SOCKET_ERROR == ret)
++    {
++        OIC_LOG_V(ERROR, TAG, "       IPv4 IP_DROP_MEMBERSHIP failed: %s", CAIPS_GET_ERROR);
++    }
++    ret = setsockopt(caglobals.ip.m4s.fd, IPPROTO_IP, IP_DROP_MEMBERSHIP, OPTVAL_T(&mreq), sizeof(mreq));
++    if (OC_SOCKET_ERROR == ret)
++    {
++        OIC_LOG_V(ERROR, TAG, "SECURE IPv4 IP_DROP_MEMBERSHIP failed: %s", CAIPS_GET_ERROR);
++    }
++}
++
+ static void applyMulticast6(CASocketFd_t fd, struct in6_addr *addr, uint32_t ifindex)
+ {
+     struct ipv6_mreq mreq = { .ipv6mr_interface = ifindex };
+@@ -1181,6 +1227,35 @@ static void applyMulticastToInterface6(uint32_t ifindex)
+     //applyMulticast6(caglobals.ip.m6s.fd, &IPv6MulticastAddressGlb, ifindex);
+ }
+ 
++static void removeMulticast6(CASocketFd_t fd, struct in6_addr *addr, uint32_t ifindex)
++{
++    struct ipv6_mreq mreq = {.ipv6mr_interface = ifindex};
++
++    // VS2013 has problems with struct copies inside struct initializers, so copy separately.
++    mreq.ipv6mr_multiaddr = *addr;
++
++    int ret = setsockopt(fd, IPPROTO_IPV6, IPV6_LEAVE_GROUP, OPTVAL_T(&mreq), sizeof(mreq));
++    if (OC_SOCKET_ERROR == ret)
++    {
++        OIC_LOG_V(ERROR, TAG, "IPv6 IPV6_LEAVE_GROUP failed: %s", CAIPS_GET_ERROR);
++    }
++}
++
++static void removeMulticastToInterface6(uint32_t ifindex)
++{
++    if (!caglobals.ip.ipv6enabled)
++    {
++        return;
++    }
++    removeMulticast6(caglobals.ip.m6.fd, &IPv6MulticastAddressLnk, ifindex);
++    removeMulticast6(caglobals.ip.m6.fd, &IPv6MulticastAddressRlm, ifindex);
++    removeMulticast6(caglobals.ip.m6.fd, &IPv6MulticastAddressSit, ifindex);
++
++    removeMulticast6(caglobals.ip.m6s.fd, &IPv6MulticastAddressLnk, ifindex);
++    removeMulticast6(caglobals.ip.m6s.fd, &IPv6MulticastAddressRlm, ifindex);
++    removeMulticast6(caglobals.ip.m6s.fd, &IPv6MulticastAddressSit, ifindex);
++}
++
+ CAResult_t CAIPStartListenServer()
+ {
+     if (caglobals.ip.started)
+@@ -1200,6 +1275,8 @@ CAResult_t CAIPStartListenServer()
+     size_t len = u_arraylist_length(iflist);
+     OIC_LOG_V(DEBUG, TAG, "IP network interfaces found: %" PRIuPTR, len);
+ 
++    g_mcastList = u_arraylist_create();
++    g_gcGen = 0;
+     for (size_t i = 0; i < len; i++)
+     {
+         CAInterface_t *ifitem = (CAInterface_t *)u_arraylist_get(iflist, i);
+@@ -1212,16 +1289,8 @@ CAResult_t CAIPStartListenServer()
+         {
+             continue;
+         }
+-        if (ifitem->family == AF_INET)
+-        {
+-            OIC_LOG_V(DEBUG, TAG, "Adding IPv4 interface(%i) to multicast group", ifitem->index);
+-            applyMulticastToInterface4(ifitem->index);
+-        }
+-        if (ifitem->family == AF_INET6)
+-        {
+-            OIC_LOG_V(DEBUG, TAG, "Adding IPv6 interface(%i) to multicast group", ifitem->index);
+-            applyMulticastToInterface6(ifitem->index);
+-        }
++
++        CAProcessNewInterface(ifitem);
+     }
+ 
+     u_arraylist_destroy(iflist);
+@@ -1267,6 +1336,15 @@ CAResult_t CAIPStopListenServer()
+         }
+     }
+     u_arraylist_destroy(iflist);
++
++    if (g_mcastList)
++    {
++        // Fake generation increase to cause all the interfaces to be considered deleted
++        g_gcGen++;
++        CAProcessDelInterface();
++        u_arraylist_destroy(g_mcastList);
++        g_mcastList = NULL;
++    }
+     return CA_STATUS_OK;
+ }
+ 
+@@ -1278,6 +1356,18 @@ void CAProcessNewInterface(CAInterface_t *ifitem)
+         return;
+     }
+ 
++    size_t len = u_arraylist_length(g_mcastList);
++    for (size_t i = 0; i < len; i++)
++    {
++        McastMembership_t *mcastItem = (McastMembership_t *)u_arraylist_get(g_mcastList, i);
++        if ((ifitem->index == mcastItem->index) && (ifitem->family == mcastItem->family))
++        {
++            // Already a multicast member, just update the generation for the garbage collection
++            mcastItem->gcGen = g_gcGen;
++            return;
++        }
++    }
++
+     if (ifitem->family == AF_INET6)
+     {
+         OIC_LOG_V(DEBUG, TAG, "Adding a new IPv6 interface(%i) to multicast group", ifitem->index);
+@@ -1288,6 +1378,43 @@ void CAProcessNewInterface(CAInterface_t *ifitem)
+         OIC_LOG_V(DEBUG, TAG, "Adding a new IPv4 interface(%i) to multicast group", ifitem->index);
+         applyMulticastToInterface4(ifitem->index);
+     }
++
++    McastMembership_t *mcastItem = (McastMembership_t *)OICCalloc(1, sizeof(McastMembership_t));
++    mcastItem->index = ifitem->index;
++    mcastItem->family = ifitem->family;
++    mcastItem->gcGen = g_gcGen;
++    if (!u_arraylist_add(g_mcastList, mcastItem))
++    {
++        OIC_LOG(ERROR, TAG, "Failed to add entry in mcastList");
++    }
++}
++
++static void CAProcessDelInterface()
++{
++    for (size_t i = u_arraylist_length(g_mcastList); i > 0;)
++    {
++        --i;
++
++        McastMembership_t *ifitem = (McastMembership_t *)u_arraylist_get(g_mcastList, i);
++        if (ifitem->gcGen == g_gcGen)
++        {
++            continue;
++        }
++
++        if (ifitem->family == AF_INET6)
++        {
++            OIC_LOG_V(DEBUG, TAG, "Removing a IPv6 interface(%i) from multicast group", ifitem->index);
++            removeMulticastToInterface6(ifitem->index);
++        }
++        else if (ifitem->family == AF_INET)
++        {
++            OIC_LOG_V(DEBUG, TAG, "Removing a IPv4 interface(%i) from multicast group", ifitem->index);
++            removeMulticastToInterface4(ifitem->index);
++        }
++
++        u_arraylist_remove(g_mcastList, i);
++        OICFree(ifitem);
++    }
+ }
+ 
+ void CAIPSetPacketReceiveCallback(CAIPPacketReceivedCallback callback)
+-- 
+2.27.0
+

@@ -54,10 +54,8 @@ else
 fi
 create_extern_sink offload0
 
-# TO DO:: uncomment following once offload-spdif-out-optical-ttp and
-# offload-spdif-out-coaxial-ttp sinks are available in build
-#create_extern_sink spdif_optical "offload-spdif-out-optical-ttp"
-#create_extern_sink spdif_coaxial "offload-spdif-out-coaxial-ttp"
+create_extern_sink spdif_optical "offload-spdif-out-optical-ttp"
+create_extern_sink spdif_coaxial "offload-spdif-out-coaxial-ttp"
 
 # BT sink proxy/placeholder
 create_sink bt_proxy "module-null-sink"
@@ -73,7 +71,6 @@ set_sink_param bt_proxy_remap "channels" "2"
 set_sink_param bt_proxy_remap "master_channel_map" "front-left,front-right"
 set_sink_param bt_proxy_remap "channel_map" "front-left,front-right"
 
-
 # HDMI Tx sink proxy/placeholder
 create_sink hdmi_proxy "module-null-sink"
 set_sink_param hdmi_proxy "channels" "2"
@@ -88,13 +85,6 @@ set_sink_param hdmi_proxy_remap "channels" "2"
 set_sink_param hdmi_proxy_remap "master_channel_map" "front-left,front-right"
 set_sink_param hdmi_proxy_remap "channel_map" "front-left,front-right"
 
-
-# TO DO:: Remove spdif-proxy once offload-spdif sink is available in build
-create_sink spdif_optical "module-null-sink"
-set_sink_param spdif_optical "channels" "2"
-set_sink_param spdif_optical "channel_map" "front-left,front-right"
-set_sink_param spdif_optical "timestamp_mode" "$timestamp_mode"
-
 # SPDIF sink remap (anchor point)
 create_sink spdif_optical_remap "module-remap-sink" child_param="master"
 add_sink_child spdif_optical_remap spdif_optical
@@ -102,12 +92,6 @@ set_sink_param spdif_optical_remap "remix" "no"
 set_sink_param spdif_optical_remap "channels" "2"
 set_sink_param spdif_optical_remap "master_channel_map" "front-left,front-right"
 set_sink_param spdif_optical_remap "channel_map" "front-left,front-right"
-
-# TO DO:: Remove spdif-proxy once offload-spdif sink is available in build
-create_sink spdif_coaxial "module-null-sink"
-set_sink_param spdif_coaxial "channels" "2"
-set_sink_param spdif_coaxial "channel_map" "front-left,front-right"
-set_sink_param spdif_coaxial "timestamp_mode" "$timestamp_mode"
 
 # SPDIF sink remap (anchor point)
 create_sink spdif_coaxial_remap "module-remap-sink" child_param="master"
