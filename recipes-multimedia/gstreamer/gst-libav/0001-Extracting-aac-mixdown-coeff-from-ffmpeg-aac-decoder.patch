@@ -1,4 +1,4 @@
-From 7389e5046f9cd16e4a15eb2e9e3b559df649aa3c Mon Sep 17 00:00:00 2001
+From 01f39afd63d22983813106ebd4ace82df358c7b3 Mon Sep 17 00:00:00 2001
 From: Arindam Biswas <arinbisw@codeaurora.org>
 Date: Mon, 3 Aug 2020 19:37:05 +0530
 Subject: [PATCH] Extracting aac mixdown coeff from ffmpeg aac decoder and send
@@ -6,12 +6,12 @@ Subject: [PATCH] Extracting aac mixdown coeff from ffmpeg aac decoder and send
 
 Signed-off-by: Arindam Biswas <arinbisw@codeaurora.org>
 ---
- ext/libav/gstavauddec.c                         | 25 +++++++++++++++++++++++++
- gst-libs/ext/libav/libavcodec/aacdec_template.c | 15 +++++++++++----
- 2 files changed, 36 insertions(+), 4 deletions(-)
+ ext/libav/gstavauddec.c                         | 26 +++++++++++++++++++++++++
+ gst-libs/ext/libav/libavcodec/aacdec_template.c | 15 ++++++++++----
+ 2 files changed, 37 insertions(+), 4 deletions(-)
 
 diff --git a/ext/libav/gstavauddec.c b/ext/libav/gstavauddec.c
-index 9e56275..62c3c2f 100644
+index 9e56275..634346b 100644
 --- a/ext/libav/gstavauddec.c
 +++ b/ext/libav/gstavauddec.c
 @@ -148,6 +148,13 @@ gst_ffmpegauddec_init (GstFFMpegAudDec * ffmpegdec)
@@ -28,7 +28,15 @@ index 9e56275..62c3c2f 100644
    ffmpegdec->context->opaque = ffmpegdec;
    ffmpegdec->opened = FALSE;
 
-@@ -476,6 +483,24 @@ gst_ffmpegauddec_audio_frame (GstFFMpegAudDec * ffmpegdec,
+@@ -468,6 +475,7 @@ gst_ffmpegauddec_audio_frame (GstFFMpegAudDec * ffmpegdec,
+ {
+   gint len = -1;
+   AVPacket packet;
++  ffmpegdec->context->flags2 = 0;
+
+   GST_DEBUG_OBJECT (ffmpegdec, "size: %d", size);
+
+@@ -476,6 +484,24 @@ gst_ffmpegauddec_audio_frame (GstFFMpegAudDec * ffmpegdec,
        avcodec_decode_audio4 (ffmpegdec->context, ffmpegdec->frame, have_data,
        &packet);
 
