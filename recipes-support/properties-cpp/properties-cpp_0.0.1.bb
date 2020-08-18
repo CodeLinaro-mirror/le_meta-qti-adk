@@ -4,8 +4,9 @@ LICENSE = "LGPLv3"
 LIC_FILES_CHKSUM = "file://COPYING;md5=e6a600fd5e1d9cbde2d983680233ad02"
 
 FILESEXTRAPATHS_prepend := "${THISDIR}/files:"
+ALLOW_EMPTY_${PN} = "1"
 
-SRC_URI = "https://launchpad.net/ubuntu/+archive/primary/+files/${BPN}_${PV}+14.10.20140730.orig.tar.gz \ 
+SRC_URI = "https://launchpad.net/ubuntu/+archive/primary/+files/${BPN}_${PV}+14.10.20140730.orig.tar.gz \
            file://01_Temp_Fix.patch"
 
 SRC_URI[md5sum] = "449f95cc864ebe38a35848885ca1cb4b"
