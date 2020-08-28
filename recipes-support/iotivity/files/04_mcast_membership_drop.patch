@@ -1,4 +1,4 @@
-From 3d2f8cc6fd98fbd2f20230f406df65848dea2442 Mon Sep 17 00:00:00 2001
+From f722582610c076647d055c272931f7f51658dc64 Mon Sep 17 00:00:00 2001
 From: Jehan Bing <jbing@codeaurora.org>
 Date: Thu, 9 Jul 2020 11:09:56 -0700
 Subject: [PATCH] Fix multicast membership leak on removal of network interface
@@ -18,11 +18,11 @@ anymore.
 Note that the existing interface management is quite messy (in particular
 the handling of IPv4 vs IPv6 seems incomplete), so use a separate list.
 ---
- .../connectivity/src/ip_adapter/caipserver.c  | 149 ++++++++++++++++--
- 1 file changed, 138 insertions(+), 11 deletions(-)
+ .../connectivity/src/ip_adapter/caipserver.c  | 151 ++++++++++++++++--
+ 1 file changed, 141 insertions(+), 10 deletions(-)
 
 diff --git a/resource/csdk/connectivity/src/ip_adapter/caipserver.c b/resource/csdk/connectivity/src/ip_adapter/caipserver.c
-index 8d906a100..96c363545 100644
+index 8d906a100..2396d0d0c 100644
 --- a/resource/csdk/connectivity/src/ip_adapter/caipserver.c
 +++ b/resource/csdk/connectivity/src/ip_adapter/caipserver.c
 @@ -1,4 +1,6 @@
@@ -56,21 +56,21 @@ index 8d906a100..96c363545 100644
  
  static void CACloseFDs()
  {
-@@ -273,9 +285,12 @@ static void CASelectReturned(fd_set *readFds, int ret)
-         else if ((caglobals.ip.netlinkFd != OC_INVALID_SOCKET) && FD_ISSET(caglobals.ip.netlinkFd, readFds))
-         {
-             OIC_LOG_V(DEBUG, TAG, "Netlink event detacted");
--            u_arraylist_t *iflist = CAFindInterfaceChange();
-+            CAFindInterfaceChange();
-+            u_arraylist_t *iflist = CAIPGetInterfaceInformation(0);
+@@ -276,6 +288,13 @@ static void CASelectReturned(fd_set *readFds, int ret)
+             u_arraylist_t *iflist = CAFindInterfaceChange();
              if (iflist)
              {
++                u_arraylist_destroy(iflist);
++            }
++            iflist = CAIPGetInterfaceInformation(0);
++            if (iflist)
++            {
 +                g_gcGen++;
 +                // Register existing interfaces
                  size_t listLength = u_arraylist_length(iflist);
                  for (size_t i = 0; i < listLength; i++)
                  {
-@@ -286,6 +301,9 @@ static void CASelectReturned(fd_set *readFds, int ret)
+@@ -286,6 +305,9 @@ static void CASelectReturned(fd_set *readFds, int ret)
                      }
                  }
                  u_arraylist_destroy(iflist);
@@ -80,7 +80,7 @@ index 8d906a100..96c363545 100644
              }
              break;
          }
-@@ -1128,6 +1146,34 @@ static void applyMulticastToInterface4(uint32_t ifindex)
+@@ -1128,6 +1150,34 @@ static void applyMulticastToInterface4(uint32_t ifindex)
      }
  }
  
@@ -115,7 +115,7 @@ index 8d906a100..96c363545 100644
  static void applyMulticast6(CASocketFd_t fd, struct in6_addr *addr, uint32_t ifindex)
  {
      struct ipv6_mreq mreq = { .ipv6mr_interface = ifindex };
-@@ -1181,6 +1227,35 @@ static void applyMulticastToInterface6(uint32_t ifindex)
+@@ -1181,6 +1231,35 @@ static void applyMulticastToInterface6(uint32_t ifindex)
      //applyMulticast6(caglobals.ip.m6s.fd, &IPv6MulticastAddressGlb, ifindex);
  }
  
@@ -151,7 +151,7 @@ index 8d906a100..96c363545 100644
  CAResult_t CAIPStartListenServer()
  {
      if (caglobals.ip.started)
-@@ -1200,6 +1275,8 @@ CAResult_t CAIPStartListenServer()
+@@ -1200,6 +1279,8 @@ CAResult_t CAIPStartListenServer()
      size_t len = u_arraylist_length(iflist);
      OIC_LOG_V(DEBUG, TAG, "IP network interfaces found: %" PRIuPTR, len);
  
@@ -160,7 +160,7 @@ index 8d906a100..96c363545 100644
      for (size_t i = 0; i < len; i++)
      {
          CAInterface_t *ifitem = (CAInterface_t *)u_arraylist_get(iflist, i);
-@@ -1212,16 +1289,8 @@ CAResult_t CAIPStartListenServer()
+@@ -1212,16 +1293,8 @@ CAResult_t CAIPStartListenServer()
          {
              continue;
          }
@@ -179,7 +179,7 @@ index 8d906a100..96c363545 100644
      }
  
      u_arraylist_destroy(iflist);
-@@ -1267,6 +1336,15 @@ CAResult_t CAIPStopListenServer()
+@@ -1267,6 +1340,15 @@ CAResult_t CAIPStopListenServer()
          }
      }
      u_arraylist_destroy(iflist);
@@ -195,7 +195,7 @@ index 8d906a100..96c363545 100644
      return CA_STATUS_OK;
  }
  
-@@ -1278,6 +1356,18 @@ void CAProcessNewInterface(CAInterface_t *ifitem)
+@@ -1278,6 +1360,18 @@ void CAProcessNewInterface(CAInterface_t *ifitem)
          return;
      }
  
@@ -214,7 +214,7 @@ index 8d906a100..96c363545 100644
      if (ifitem->family == AF_INET6)
      {
          OIC_LOG_V(DEBUG, TAG, "Adding a new IPv6 interface(%i) to multicast group", ifitem->index);
-@@ -1288,6 +1378,43 @@ void CAProcessNewInterface(CAInterface_t *ifitem)
+@@ -1288,6 +1382,43 @@ void CAProcessNewInterface(CAInterface_t *ifitem)
          OIC_LOG_V(DEBUG, TAG, "Adding a new IPv4 interface(%i) to multicast group", ifitem->index);
          applyMulticastToInterface4(ifitem->index);
      }
@@ -259,5 +259,5 @@ index 8d906a100..96c363545 100644
  
  void CAIPSetPacketReceiveCallback(CAIPPacketReceivedCallback callback)
 -- 
-2.27.0
+2.28.0
 
