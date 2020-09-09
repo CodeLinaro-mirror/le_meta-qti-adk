@@ -1,0 +1,95 @@
+From 01f39afd63d22983813106ebd4ace82df358c7b3 Mon Sep 17 00:00:00 2001
+From: Arindam Biswas <arinbisw@codeaurora.org>
+Date: Mon, 3 Aug 2020 19:37:05 +0530
+Subject: [PATCH] Extracting aac mixdown coeff from ffmpeg aac decoder and send
+ gst application msg with mixdown idx value
+
+Signed-off-by: Arindam Biswas <arinbisw@codeaurora.org>
+---
+ ext/libav/gstavauddec.c                         | 26 +++++++++++++++++++++++++
+ gst-libs/ext/libav/libavcodec/aacdec_template.c | 15 ++++++++++----
+ 2 files changed, 37 insertions(+), 4 deletions(-)
+
+diff --git a/ext/libav/gstavauddec.c b/ext/libav/gstavauddec.c
+index 9e56275..634346b 100644
+--- a/ext/libav/gstavauddec.c
++++ b/ext/libav/gstavauddec.c
+@@ -148,6 +148,13 @@ gst_ffmpegauddec_init (GstFFMpegAudDec * ffmpegdec)
+
+   /* some ffmpeg data */
+   ffmpegdec->context = avcodec_alloc_context3 (klass->in_plugin);
++  /*
++    1. Extracting mixdown coefficient from PCE from AAC stream
++    2. Since AVCodecContext structure does not expose any variable
++       for mixdown parameters, using flags2 to indicae mixdown parameters
++    3. libav codebase is not using this variable (flags2)
++   */
++  ffmpegdec->context->flags2 = 0;
+   ffmpegdec->context->opaque = ffmpegdec;
+   ffmpegdec->opened = FALSE;
+
+@@ -468,6 +475,7 @@ gst_ffmpegauddec_audio_frame (GstFFMpegAudDec * ffmpegdec,
+ {
+   gint len = -1;
+   AVPacket packet;
++  ffmpegdec->context->flags2 = 0;
+
+   GST_DEBUG_OBJECT (ffmpegdec, "size: %d", size);
+
+@@ -476,6 +484,24 @@ gst_ffmpegauddec_audio_frame (GstFFMpegAudDec * ffmpegdec,
+       avcodec_decode_audio4 (ffmpegdec->context, ffmpegdec->frame, have_data,
+       &packet);
+
++  if(ffmpegdec->context->flags2 & 0x01) {
++      gboolean matrix_mixdown_idx_present = TRUE;
++      guint matrix_mixdown_idx = (ffmpegdec->context->flags2 & 0x06)>>1;
++      gboolean pseudo_surround_enable;
++      if((ffmpegdec->context->flags2 & 0x08)>>3){
++          pseudo_surround_enable = TRUE;
++      } else {
++          pseudo_surround_enable = FALSE;
++      }
++      gst_element_post_message (GST_ELEMENT (ffmpegdec),
++          gst_message_new_application (GST_OBJECT (ffmpegdec),
++          gst_structure_new ("Downmix",
++              "matrix_mixdown_idx_present", G_TYPE_BOOLEAN, matrix_mixdown_idx_present,
++              "matrix_mixdown_idx", G_TYPE_UINT, matrix_mixdown_idx,
++              "pseudo_surround_enable", G_TYPE_BOOLEAN, pseudo_surround_enable,
++              NULL)));
++  }
++
+   GST_DEBUG_OBJECT (ffmpegdec,
+       "Decode audio: len=%d, have_data=%d", len, *have_data);
+
+diff --git a/gst-libs/ext/libav/libavcodec/aacdec_template.c b/gst-libs/ext/libav/libavcodec/aacdec_template.c
+index 393ea27..ef43b70 100644
+--- a/gst-libs/ext/libav/libavcodec/aacdec_template.c
++++ b/gst-libs/ext/libav/libavcodec/aacdec_template.c
+@@ -755,13 +755,20 @@ static int decode_pce(AVCodecContext *avctx, MPEG4AudioConfig *m4ac,
+     num_assoc_data  = get_bits(gb, 3);
+     num_cc          = get_bits(gb, 4);
+
++    uint8_t mono_mixdown, stereo_mixdown, mixdown_coeff_index, pseudo_surround;
+     if (get_bits1(gb))
+-        skip_bits(gb, 4); // mono_mixdown_tag
++        mono_mixdown = get_bits(gb, 4); // mono_mixdown_tag
+     if (get_bits1(gb))
+-        skip_bits(gb, 4); // stereo_mixdown_tag
++        stereo_mixdown = get_bits(gb, 4); // stereo_mixdown_tag
+
+-    if (get_bits1(gb))
+-        skip_bits(gb, 3); // mixdown_coeff_index and pseudo_surround
++    avctx->flags2 = 0;
++    if (get_bits1(gb)) {
++        avctx->flags2 |= 0x01;
++        mixdown_coeff_index = get_bits(gb, 2); // mixdown_coeff_index
++        avctx->flags2 |= mixdown_coeff_index<<1;
++        pseudo_surround = get_bits(gb, 1); // pseudo_surround
++        avctx->flags2 |= pseudo_surround<<3;
++    }
+
+     if (get_bits_left(gb) < 5 * (num_front + num_side + num_back + num_cc) + 4 *(num_lfe + num_assoc_data + num_cc)) {
+         av_log(avctx, AV_LOG_ERROR, "decode_pce: " overread_err);
+--
+2.7.4
+
