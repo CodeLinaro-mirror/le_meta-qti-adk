@@ -22,7 +22,7 @@ S = "${WORKDIR}/${BPN}"
 EXTRA_OECMAKE = " \
                  -DDATA_DIR="/usr/share/${BPN}/media" \
                  -DCONFIG_MEDIAPLAYER_DB="/data/adk.mediaplayer.db" \
-                 -DBASEMACHINE=${BASEMACHINE} \
+                 ${@bb.utils.contains_any('BASEMACHINE', 'qcs40x sdmsteppe qrb5165', '-DBASEMACHINE=qcs40x', '', d)} \
                 "
 
 inherit cmake pkgconfig
