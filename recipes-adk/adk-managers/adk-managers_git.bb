@@ -7,7 +7,7 @@ DEPENDS = "adk-utils adk-config adk-ipc data dsutils qmi qmi-framework libnl pul
 # version of "data" (missing header, missing libraries), likely caused by a bug
 # in the way tasks dependencies are computed by bitbake when using a prebuilt
 # package, like its dependencies are not correctly inherited/computed.
-DEPENDS += "common configdb xmllib diag time-genoff adk-messages adk-message-service quartz-host liblog bluetooth-le"
+DEPENDS += "common configdb xmllib diag time-genoff adk-messages adk-message-service quartz-host liblog bluetooth-le sdbus-c++"
 
 FILESEXTRAPATHS_prepend := "${THISDIR}/files:"
 FILESPATH_prepend = "${WORKSPACE}/vendor/qcom/opensource/:"
@@ -45,7 +45,7 @@ CONNECTIVITY_MANAGER_CONFIG_DEVICE_DB ??= "/data/adk.device.db"
 CONNECTIVITY_MANAGER_CONFIG_CONNECTIVITY_STATES_DB ??= "/data/adk.connectivity.states.db"
 CONNECTIVITY_MANAGER_CONFIG_CONNECTIVITY_WIFI_DB ??= "/data/adk.connectivity.wifi.db"
 CONNECTIVITY_MANAGER_CONFIG_CONNECTIVITY_BT_DB ??= "/data/adk.connectivity.bt.db"
-CONNECTIVITY_MANAGER_CONFIG_CONNECTIVITY_ZIGBEE_DB ??= "/data/adk.connectivity.zigbee.db" 
+CONNECTIVITY_MANAGER_CONFIG_CONNECTIVITY_ZIGBEE_DB ??= "/data/adk.connectivity.zigbee.db"
 CONNECTIVITY_MANAGER_CONFIG_CONNECTIVITY_COEX_DB ??= "/data/adk.connectivity.coex.db"
 CONNECTIVITY_MANAGER_CONFIG_CONNECTIVITY_ETHERNET_DB ??= "/data/adk.connectivity.ethernet.db"
 
@@ -73,9 +73,11 @@ EXTRA_OECMAKE = " \
                  -DCONFIG_DEVICE_DB="${CONNECTIVITY_MANAGER_CONFIG_DEVICE_DB}" \
                  -DCONFIG_LED_DB="${LED_MANAGER_CONFIG_LED_DB}" \
                  -DWITH_CONNECTIVITY_MANAGER=ON \
+                 -DWITH_DISPLAY_MANAGER=OFF \
                  -DWITH_CONNECTIVITY_MANAGER_BT_CONTROL=${CONNECTIVITY_MANAGER_BT_CONTROL_ENABLED} \
                  -DWITH_CONNECTIVITY_MANAGER_ZIGBEE_CONTROL=${CONNECTIVITY_MANAGER_ENABLE_ZIGBEE_CONTROL} \
                  -DWITH_TESTS=OFF \
+                 -DWITH_EXAMPLES=OFF \
                  ${@bb.utils.contains('BASEMACHINE', 'qcs40x', '-DBASEMACHINE=${BASEMACHINE}', '', d)} \
                 "
 TARGET_CPPFLAGS += " \
@@ -98,7 +100,7 @@ do_install_append() {
     sed -i -e 's,@CONFIG_DEVICE_DB@,${CONNECTIVITY_MANAGER_CONFIG_DEVICE_DB},g'  \
            -e 's,@CONFIG_CONNECTIVITY_STATES_DB@,${CONNECTIVITY_MANAGER_CONFIG_CONNECTIVITY_STATES_DB},g'  \
            -e 's,@CONFIG_CONNECTIVITY_WIFI_DB@,${CONNECTIVITY_MANAGER_CONFIG_CONNECTIVITY_WIFI_DB},g'  ${D}${systemd_system_unitdir}/connectivity-manager.service
-    
+
     if [ "${CONNECTIVITY_MANAGER_BT_CONTROL_ENABLED}" == "ON" ]; then
         sed -i -e 's,@CONFIG_CONNECTIVITY_BT_DB@,${CONNECTIVITY_MANAGER_CONFIG_CONNECTIVITY_BT_DB},g'  ${D}${systemd_system_unitdir}/connectivity-manager.service
     else
@@ -136,7 +138,7 @@ do_install_append() {
     install -d ${D}/${sysconfdir}/dbus-1/system.d/
     install -m 0644 ${WORKDIR}/audio-manager.conf ${D}${sysconfdir}/dbus-1/system.d/
     install -m 0644 ${WORKDIR}/system-manager.service ${D}${systemd_system_unitdir}
-    
+
     sed -i -e 's,@BINDIR@,${bindir},g'  \
            -e 's,@RESTART_PREVENT@,${RESTART_PREVENT_EXIT_CODE},g'  \
            -e 's,@RESTART_DELAY@,${RESTART_DELAY},g'  ${D}${systemd_system_unitdir}/*.service
