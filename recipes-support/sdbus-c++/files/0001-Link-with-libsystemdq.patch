@@ -1,0 +1,253 @@
+From 128fda31adb43189ad0654f1dc52f5b6a7309ddf Mon Sep 17 00:00:00 2001
+From: Abhinav Asati <asatiabhi@codeaurora.org>
+Date: Tue, 15 Dec 2020 16:27:43 +0530
+Subject: [PATCH] Link with libsystemdq
+
+ - Remove linkage with libsystemd and
+   use libsystemdq instead
+ - Includes changes to correctly configure
+   sdbus-c++ for target
+
+Signed-off-by: Abhinav Asati <asatiabhi@codeaurora.org>
+---
+ CMakeLists.txt     | 9 +++++----
+ src/Connection.cpp | 2 +-
+ src/Connection.h   | 2 +-
+ src/Error.cpp      | 2 +-
+ src/Flags.cpp      | 2 +-
+ src/IConnection.h  | 2 +-
+ src/ISdBus.h       | 2 +-
+ src/Message.cpp    | 2 +-
+ src/Object.cpp     | 2 +-
+ src/Object.h       | 2 +-
+ src/Proxy.cpp      | 2 +-
+ src/Proxy.h        | 2 +-
+ src/Types.cpp      | 2 +-
+ src/VTableUtils.c  | 2 +-
+ src/VTableUtils.h  | 2 +-
+ 15 files changed, 19 insertions(+), 18 deletions(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 90a7a3a..7a9feb1 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -2,7 +2,7 @@
+ # PROJECT INFORMATION
+ #-------------------------------
+
+-cmake_minimum_required(VERSION 3.13)
++cmake_minimum_required(VERSION 3.12.2)
+
+ project(sdbus-c++ VERSION 0.8.3 LANGUAGES C CXX)
+
+@@ -16,13 +16,14 @@ option(BUILD_LIBSYSTEMD "Build libsystemd static library and incorporate it into
+
+ if(NOT BUILD_LIBSYSTEMD)
+     find_package(PkgConfig REQUIRED)
+-    pkg_check_modules(Systemd IMPORTED_TARGET GLOBAL libsystemd>=236)
++    pkg_check_modules(Systemd IMPORTED_TARGET libsystemdq>=236)
+     if(NOT TARGET PkgConfig::Systemd)
+         message(FATAL_ERROR "libsystemd of version at least 236 is required, but was not found "
+                             "(you may turn BUILD_LIBSYSTEMD on for sdbus-c++ to try downloading "
+                             "and building libsystemd in as part of sdbus-c++ during configuration)")
+     endif()
+-    add_library(Systemd::Libsystemd ALIAS PkgConfig::Systemd)
++    set_target_properties(PkgConfig::Systemd PROPERTIES IMPORTED_GLOBAL TRUE)
++    add_library(Systemd::Libsystemdq ALIAS PkgConfig::Systemd)
+     set(LIBSYSTEMD_VERSION ${Systemd_VERSION})
+ else()
+     # Build static libsystemd library as an external project
+@@ -107,7 +108,7 @@ endif()
+ if(BUILD_LIBSYSTEMD)
+     add_dependencies(sdbus-c++-objlib LibsystemdBuildProject)
+ endif()
+-target_link_libraries(sdbus-c++-objlib PUBLIC Systemd::Libsystemd)
++target_link_libraries(sdbus-c++-objlib PUBLIC Systemd::Libsystemdq)
+
+ add_library(sdbus-c++)
+ target_include_directories(sdbus-c++ PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+diff --git a/src/Connection.cpp b/src/Connection.cpp
+index 166f1ee..fc457f8 100644
+--- a/src/Connection.cpp
++++ b/src/Connection.cpp
+@@ -30,7 +30,7 @@
+ #include <sdbus-c++/Message.h>
+ #include <sdbus-c++/Error.h>
+ #include "ScopeGuard.h"
+-#include <systemd/sd-bus.h>
++#include <systemdq/sd-bus.h>
+ #include <unistd.h>
+ #include <poll.h>
+ #include <sys/eventfd.h>
+diff --git a/src/Connection.h b/src/Connection.h
+index d171ef6..b5cc2c6 100644
+--- a/src/Connection.h
++++ b/src/Connection.h
+@@ -32,7 +32,7 @@
+ #include "IConnection.h"
+ #include "ScopeGuard.h"
+ #include "ISdBus.h"
+-#include <systemd/sd-bus.h>
++#include <systemdq/sd-bus.h>
+ #include <memory>
+ #include <thread>
+ #include <string>
+diff --git a/src/Error.cpp b/src/Error.cpp
+index b39da7d..4409c35 100644
+--- a/src/Error.cpp
++++ b/src/Error.cpp
+@@ -25,7 +25,7 @@
+  */
+
+ #include <sdbus-c++/Error.h>
+-#include <systemd/sd-bus.h>
++#include <systemdq/sd-bus.h>
+ #include "ScopeGuard.h"
+
+ namespace sdbus
+diff --git a/src/Flags.cpp b/src/Flags.cpp
+index f106114..8e6ddf6 100644
+--- a/src/Flags.cpp
++++ b/src/Flags.cpp
+@@ -25,7 +25,7 @@
+  */
+
+ #include <sdbus-c++/Flags.h>
+-#include <systemd/sd-bus.h>
++#include <systemdq/sd-bus.h>
+
+ namespace sdbus
+ {
+diff --git a/src/IConnection.h b/src/IConnection.h
+index 37b3aaa..5711ecb 100644
+--- a/src/IConnection.h
++++ b/src/IConnection.h
+@@ -27,7 +27,7 @@
+ #ifndef SDBUS_CXX_INTERNAL_ICONNECTION_H_
+ #define SDBUS_CXX_INTERNAL_ICONNECTION_H_
+
+-#include <systemd/sd-bus.h>
++#include <systemdq/sd-bus.h>
+ #include <string>
+ #include <memory>
+ #include <functional>
+diff --git a/src/ISdBus.h b/src/ISdBus.h
+index 5044b06..85aec90 100644
+--- a/src/ISdBus.h
++++ b/src/ISdBus.h
+@@ -28,7 +28,7 @@
+ #ifndef SDBUS_CXX_ISDBUS_H
+ #define SDBUS_CXX_ISDBUS_H
+
+-#include <systemd/sd-bus.h>
++#include <systemdq/sd-bus.h>
+
+ namespace sdbus::internal {
+
+diff --git a/src/Message.cpp b/src/Message.cpp
+index 4c99541..b686d89 100644
+--- a/src/Message.cpp
++++ b/src/Message.cpp
+@@ -31,7 +31,7 @@
+ #include "ISdBus.h"
+ #include "IConnection.h"
+ #include "ScopeGuard.h"
+-#include <systemd/sd-bus.h>
++#include <systemdq/sd-bus.h>
+ #include <cassert>
+
+ namespace sdbus {
+diff --git a/src/Object.cpp b/src/Object.cpp
+index c507eaf..c251243 100644
+--- a/src/Object.cpp
++++ b/src/Object.cpp
+@@ -33,7 +33,7 @@
+ #include <sdbus-c++/Flags.h>
+ #include "IConnection.h"
+ #include "VTableUtils.h"
+-#include <systemd/sd-bus.h>
++#include <systemdq/sd-bus.h>
+ #include <utility>
+ #include <cassert>
+
+diff --git a/src/Object.h b/src/Object.h
+index c6dfee2..14d4d1f 100644
+--- a/src/Object.h
++++ b/src/Object.h
+@@ -29,7 +29,7 @@
+
+ #include <sdbus-c++/IObject.h>
+ #include "IConnection.h"
+-#include <systemd/sd-bus.h>
++#include <systemdq/sd-bus.h>
+ #include <string>
+ #include <map>
+ #include <vector>
+diff --git a/src/Proxy.cpp b/src/Proxy.cpp
+index 25665f8..be50b23 100644
+--- a/src/Proxy.cpp
++++ b/src/Proxy.cpp
+@@ -31,7 +31,7 @@
+ #include "sdbus-c++/IConnection.h"
+ #include "sdbus-c++/Error.h"
+ #include "ScopeGuard.h"
+-#include <systemd/sd-bus.h>
++#include <systemdq/sd-bus.h>
+ #include <cassert>
+ #include <chrono>
+ #include <thread>
+diff --git a/src/Proxy.h b/src/Proxy.h
+index b64d8f3..765a59b 100644
+--- a/src/Proxy.h
++++ b/src/Proxy.h
+@@ -29,7 +29,7 @@
+
+ #include <sdbus-c++/IProxy.h>
+ #include "IConnection.h"
+-#include <systemd/sd-bus.h>
++#include <systemdq/sd-bus.h>
+ #include <string>
+ #include <memory>
+ #include <map>
+diff --git a/src/Types.cpp b/src/Types.cpp
+index 69e7121..24b1967 100644
+--- a/src/Types.cpp
++++ b/src/Types.cpp
+@@ -27,7 +27,7 @@
+ #include <sdbus-c++/Types.h>
+ #include <sdbus-c++/Error.h>
+ #include "MessageUtils.h"
+-#include <systemd/sd-bus.h>
++#include <systemdq/sd-bus.h>
+ #include <cassert>
+
+ namespace sdbus {
+diff --git a/src/VTableUtils.c b/src/VTableUtils.c
+index 964388f..8d4d29d 100644
+--- a/src/VTableUtils.c
++++ b/src/VTableUtils.c
+@@ -25,7 +25,7 @@
+  */
+
+ #include "VTableUtils.h"
+-#include <systemd/sd-bus.h>
++#include <systemdq/sd-bus.h>
+
+ sd_bus_vtable createVTableStartItem(uint64_t flags)
+ {
+diff --git a/src/VTableUtils.h b/src/VTableUtils.h
+index 7881a56..6701342 100644
+--- a/src/VTableUtils.h
++++ b/src/VTableUtils.h
+@@ -27,7 +27,7 @@
+ #ifndef SDBUS_CXX_INTERNAL_VTABLEUTILS_H_
+ #define SDBUS_CXX_INTERNAL_VTABLEUTILS_H_
+
+-#include <systemd/sd-bus.h>
++#include <systemdq/sd-bus.h>
+ #include <stdbool.h>
+
+ #ifdef __cplusplus
+--
+2.29.0
+

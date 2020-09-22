@@ -1,7 +1,7 @@
 SUMMARY = "QSAP IPC Library project"
 SECTION = "examples"
 LICENSE = "BSD-3-Clause"
-DEPENDS = "glib-2.0 dbus-glib dbus-cpp"
+DEPENDS = "glib-2.0 dbus-glib sdbus-c++"
 
 LIC_FILES_CHKSUM = "file://${COREBASE}/meta/files/common-licenses/${LICENSE};md5=550794465ba0ec5312d6919e203a55f9"
 FILESEXTRAPATHS_prepend := "${THISDIR}/files:"
@@ -14,14 +14,14 @@ SRC_URI = "file://adk-ipc/ \
 
 S = "${WORKDIR}/adk-ipc"
 
-RDEPENDS_${PN} = "dbus-lib glib-2.0 dbus-glib dbus-cpp"
+RDEPENDS_${PN} = "dbus-lib glib-2.0 dbus-glib"
 
 PACKAGES =+ "${PN}-lib"
 
 FILES_${PN}-lib = "${libdir}/lib*.so*"
 RRECOMMENDS_${PN}-lib = "${PN}"
 
-EXTRA_OECMAKE = "-DWITH_IPC_EXAMPLES=ON \
+EXTRA_OECMAKE = "-DWITH_IPC_EXAMPLES=OFF \
                  -DWITH_TESTS=OFF \
                 "
 
