@@ -20,10 +20,11 @@ SRC_URI = "file://adk-managers/ \
            file://audio-manager.service \
            file://hdmi-player.service \
            file://spdif-player.service \
-	   file://linein-player.service \
+           file://linein-player.service \
            file://audio-manager.conf \
            file://hdmi-port-enable.service \
            file://system-manager.service \
+           file://audio-manager/ \
            "
 
 S = "${WORKDIR}/adk-managers"
@@ -140,7 +141,11 @@ do_install_append() {
            -e 's,@RESTART_PREVENT@,${RESTART_PREVENT_EXIT_CODE},g'  \
            -e 's,@RESTART_DELAY@,${RESTART_DELAY},g'  ${D}${systemd_system_unitdir}/*.service
 
+    install -d ${D}${userfsdatadir}/audio-manager
+    cp -a ${WORKDIR}/audio-manager/* ${D}${userfsdatadir}/audio-manager/
 }
+
+FILES_${PN} += "${userfsdatadir}/audio-manager"
 
 SYSTEMD_SERVICE_${PN} = " \
                          connectivity-manager.service \
