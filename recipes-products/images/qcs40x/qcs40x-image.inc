@@ -15,3 +15,7 @@ IMAGE_INSTALL += "packagegroup-adk-gstreamer"
 IMAGE_INSTALL_remove = "lib32-alexa-voice-client alexa-voice-client"
 
 IMAGE_INSTALL += "${@bb.utils.contains('MULTILIB_VARIANTS', 'lib32', 'lib32-pulseaudio-effects', 'pulseaudio-effects', d)}"
+
+# Currently all 64-bit builds are with multi-lib.
+# Revisit, when native (or non multi-lib) 64-bit builds are enabled.
+IMAGE_INSTALL += "${@bb.utils.contains('MULTILIB_VARIANTS', 'lib32', 'lib32-livesource-service', 'livesource-service', d)}"
