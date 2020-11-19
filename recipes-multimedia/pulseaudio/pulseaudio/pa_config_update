@@ -413,6 +413,10 @@ else
 	timestamp_mode="false"
 fi
 
+#set avoid_processing to true hardcoded.
+#TODO: comeback to check if this needs to be read from $ADK_CONFIG instead of hardcoding
+avoid_processing="true"
+
 # Process custom configurations
 
 for f in /etc/pulse/pa_config.d/*; do
