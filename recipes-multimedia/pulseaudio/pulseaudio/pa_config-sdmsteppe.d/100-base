@@ -1,0 +1,27 @@
+#!/bin/sh
+
+# Pre-existing sinks
+create_extern_sink offload0
+
+# Local playback remap sink
+create_sink user_config_remap "module-remap-sink" child_param="master"
+add_sink_child user_config_remap "offload0"
+
+# BT sink proxy/placeholder
+create_sink bt_proxy "module-null-sink"
+set_sink_param bt_proxy "channels" "2"
+set_sink_param bt_proxy "channel_map" "front-left,front-right"
+
+# BT sink remap (anchor point)
+create_sink bt_proxy_remap "module-remap-sink" child_param="master"
+add_sink_child bt_proxy_remap bt_proxy
+set_sink_param bt_proxy_remap "remix" "no"
+set_sink_param bt_proxy_remap "channels" "2"
+set_sink_param bt_proxy_remap "master_channel_map" "front-left,front-right"
+set_sink_param bt_proxy_remap "channel_map" "front-left,front-right"
+
+# Global combine sink (splitter_music)
+create_sink splitter_music "module-combine-sink" child_param="slaves"
+add_sink_child splitter_music bt_proxy_remap
+add_sink_child splitter_music user_config_remap
+set_default_sink splitter_music

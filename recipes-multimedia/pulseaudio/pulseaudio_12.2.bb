@@ -7,7 +7,7 @@ SRC_URI = "file://external/pulseaudio/ \
            ${@bb.utils.contains('LITE_LINUX_DISTRO', '1', ' ', 'file://volatile-var-lib-pulse.service', d)} \
            file://system-${BASEMACHINE}.pa \
            file://pa_config_update \
-           file://pa_config.d \
+           file://pa_config-${BASEMACHINE}.d \
            file://pulse.conf \
 "
 
@@ -33,7 +33,7 @@ do_install_append() {
     install -d ${D}${bindir}
     install -m 0755 ${WORKDIR}/pa_config_update ${D}${bindir}/pa_config_update
     install -d ${D}${PULSE_CONFIG_DIR}/
-    install -m 0644 ${WORKDIR}/pa_config.d/* ${D}${PULSE_CONFIG_DIR}/
+    install -m 0644 ${WORKDIR}/pa_config-${BASEMACHINE}.d/* ${D}${PULSE_CONFIG_DIR}/
 
     install -d ${D}/${sysconfdir}/dbus-1/session.d/
     install -m 0644 ${WORKDIR}/pulse.conf ${D}${sysconfdir}/dbus-1/session.d/

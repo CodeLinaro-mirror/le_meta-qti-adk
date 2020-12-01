@@ -162,6 +162,12 @@ do_install_append() {
 	if [ ${BASEMACHINE} == "qcs40x" ] ; then
 		install -m 0644 ${WORKDIR}/system-${BASEMACHINE}.pa ${D}${sysconfdir}/pulse/system.pa
 	fi
+	if [ ${BASEMACHINE} == "sdmsteppe" ] ; then
+		install -m 0644 ${WORKDIR}/system-${BASEMACHINE}.pa ${D}${sysconfdir}/pulse/system.pa
+	fi
+	if [ ${BASEMACHINE} == "qrb5165" ] ; then
+		install -m 0644 ${WORKDIR}/system-${BASEMACHINE}.pa ${D}${sysconfdir}/pulse/system.pa
+	fi
 
 	for i in $(find ${S}/src/pulsecore/ -type d -printf "pulsecore/%P\n"); do
 		[ -n "$(ls ${S}/src/${i}/*.h 2>/dev/null)" ] || continue
@@ -177,7 +183,7 @@ USERADD_PACKAGES = "pulseaudio-server"
 GROUPADD_PARAM_pulseaudio-server = "-g 5020 pulse"
 USERADD_PARAM_pulseaudio-server = "--system --home /var/run/pulse \
                               --no-create-home --shell /bin/false \
-                              --groups audio,pulse,diag --gid pulse pulse"
+                              --groups audio,pulse,diag,input,plugdev --gid pulse pulse"
 
 # The console-kit module is included here explicitly so bitbake can map to the
 # RDEPENDS we define for it in this recipe, and thereby ensure that when
@@ -313,6 +319,30 @@ DEPENDS_append_qcs40x = "${@oe.utils.conditional('SITEINFO_BITS', '32', ' qsthw 
 EXTRA_OECONF_append_qcs40x += "${@oe.utils.conditional('SITEINFO_BITS', '32', ' --with-qsthw=${STAGING_INCDIR}/mm-audio/qsthw_api', '', d)}"
 RDEPENDS_pulseaudio-server_append_qcs40x += "${@oe.utils.conditional('SITEINFO_BITS', '32', ' pulseaudio-module-qsthw', '', d)}"
 RDEPENDS_pulseaudio-server_append_qcs40x += "${@oe.utils.conditional('SITEINFO_BITS', '32', ' pulseaudio-module-dbus-protocol', '', d)}"
+
+# Build the qahw module on sdmsteppe
+DEPENDS_append_sdmsteppe = " qahw audiohal"
+EXTRA_OECONF_append_sdmsteppe += " --with-qahw-api=${STAGING_INCDIR}/mm-audio/qahw_api/inc"
+EXTRA_OECONF_append_sdmsteppe += " --with-qahw=${STAGING_INCDIR}/mm-audio/qahw/inc"
+RDEPENDS_pulseaudio-server_append_sdmsteppe += " pulseaudio-module-qahw-card"
+
+# Build the qsthw module on sdmsteppe
+DEPENDS_append_sdmsteppe = " qsthw qsthw-api"
+EXTRA_OECONF_append_sdmsteppe += " --with-qsthw=${STAGING_INCDIR}/mm-audio/qsthw_api"
+RDEPENDS_pulseaudio-server_append_sdmsteppe += " pulseaudio-module-qsthw"
+RDEPENDS_pulseaudio-server_append_sdmsteppe += " pulseaudio-module-dbus-protocol"
+
+# Build the qahw module on qrb5165
+DEPENDS_append_qrb5165 = " qahw audiohal"
+EXTRA_OECONF_append_qrb5165 += " --with-qahw-api=${STAGING_INCDIR}/mm-audio/qahw_api/inc"
+EXTRA_OECONF_append_qrb5165 += " --with-qahw=${STAGING_INCDIR}/mm-audio/qahw/inc"
+RDEPENDS_pulseaudio-server_append_qrb5165 += " pulseaudio-module-qahw-card"
+
+# Build the qsthw module on qrb5165
+DEPENDS_append_qrb5165 = " qsthw qsthw-api"
+EXTRA_OECONF_append_qrb5165 += " --with-qsthw=${STAGING_INCDIR}/mm-audio/qsthw_api"
+RDEPENDS_pulseaudio-server_append_qrb5165 += " pulseaudio-module-qsthw"
+RDEPENDS_pulseaudio-server_append_qrb5165 += " pulseaudio-module-dbus-protocol"
 
 FILES_${PN}-module-qahw-card += "${datadir}/pulseaudio/qahw"
 
