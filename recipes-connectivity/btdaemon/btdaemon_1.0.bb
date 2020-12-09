@@ -20,7 +20,11 @@ RDEPENDS_${PN} = "libsystemdq"
 
 CPPFLAGS_append = " -DUSE_LIBHW_AOSP"
 
-EXTRA_OECMAKE = "-DINCLUDES_SYSROOT=${STAGING_INCDIR}"
+PACKAGECONFIG_qcs40x = "aptx_hd"
+
+PACKAGECONFIG[aptx_hd] = "-DWITH_APTX_HD=ON, -DWITH_APTX_HD=OFF,,"
+
+EXTRA_OECMAKE_append = " -DINCLUDES_SYSROOT=${STAGING_INCDIR}"
 
 FILES_${PN} += " \
         ${systemd_system_unitdir} \
@@ -36,3 +40,5 @@ do_install_append() {
 }
 
 SYSTEMD_SERVICE_${PN} = "btdaemon.service"
+
+PACKAGE_ARCH = "${MACHINE_ARCH}"
