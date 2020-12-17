@@ -1,0 +1,210 @@
+From ae81f1f51a54b8204239eaced7b10efa300b0619 Mon Sep 17 00:00:00 2001
+From: Jehan Bing <jbing@codeaurora.org>
+Date: Fri, 25 Sep 2020 10:42:04 -0700
+Subject: [PATCH] pulse: add timestamp tracing to pulsedirect{sink,source}
+
+Signed-off-by: Jehan Bing <jbing@codeaurora.org>
+---
+ ext/pulse/pulsedirectsink.c | 24 +++++++++++++++++++++++-
+ ext/pulse/pulsedirectsink.h |  5 ++++-
+ ext/pulse/pulsedirectsrc.c  | 10 ++++++++++
+ ext/pulse/pulsedirectsrc.h  |  3 +++
+ 4 files changed, 40 insertions(+), 2 deletions(-)
+
+diff --git a/ext/pulse/pulsedirectsink.c b/ext/pulse/pulsedirectsink.c
+index 4a50ff4df..e43cbf080 100644
+--- a/ext/pulse/pulsedirectsink.c
++++ b/ext/pulse/pulsedirectsink.c
+@@ -1,6 +1,6 @@
+ /*
+  * GStreamer
+- * Copyright (C) 2019 Linux Foundation. All rights reserved.
++ * Copyright (C) 2019-2020 The Linux Foundation. All rights reserved.
+  *
+  * This library is free software; you can redistribute it and/or
+  * modify it under the terms of the GNU Library General Public
+@@ -239,6 +239,8 @@ gst_pulsedirectsink_init (GstPulseDirectSink * psink)
+ 
+   gst_pulsedirectsink_set_provide_clock (psink, DEFAULT_PROVIDE_CLOCK);
+ 
++  psink->trace = GST_TTP_TRACE_LOG_STATIC_INIT;
++
+   g_atomic_int_set (&psink->unlocked, 0);
+ }
+ 
+@@ -350,6 +352,8 @@ gst_pulsedirectsink_finalize (GObject * obj)
+ {
+   GstPulseDirectSink *psink = GST_PULSEDIRECTSINK_CAST (obj);
+ 
++  gst_ttp_trace_close(&psink->trace);
++
+   g_free (psink->server);
+   g_free (psink->device);
+   g_free (psink->client_name);
+@@ -642,6 +646,9 @@ gst_pulsedirectsink_render (GstBaseSink * bsink, GstBuffer * buf)
+   } else {
+     /* In timestamp/compressed mode, send the data as-is to the sink and hope
+      * for the best */
++    gst_ttp_trace_ts(&psink->trace, "pulsedirectsink_in",
++        GST_BUFFER_PTS (buf), GST_BUFFER_DURATION (buf), info.size);
++
+     if (info.size > MAX_WRITE_SIZE) {
+       // max num of samples per write is
+       guint max_samples = MAX_WRITE_SIZE / psink->bpf;
+@@ -677,6 +684,9 @@ gst_pulsedirectsink_render (GstBaseSink * bsink, GstBuffer * buf)
+             GST_TIME_ARGS (duration), chunk_info.size);
+         gst_buffer_unmap (split_buff, &chunk_info);
+         chunk_pts += duration;
++
++        gst_ttp_trace_ts(&psink->trace, "pulsedirectsink_out",
++            chunk_pts, duration, chunk_info.size);
+       }
+ 
+       if (predicted_last_chunk_size
+@@ -703,6 +713,8 @@ gst_pulsedirectsink_render (GstBaseSink * bsink, GstBuffer * buf)
+           GST_TIME_ARGS (duration), chunk_info.size);
+       gst_buffer_unmap (split_buff, &chunk_info);
+       chunk_pts += duration;
++      gst_ttp_trace_ts(&psink->trace, "pulsedirectsink_out",
++          chunk_pts, duration, chunk_info.size);
+ 
+       if (predicted_last_chunk_size) {
+         split_buff =
+@@ -719,11 +731,15 @@ gst_pulsedirectsink_render (GstBaseSink * bsink, GstBuffer * buf)
+             " size : %" G_GSIZE_FORMAT, GST_TIME_ARGS (chunk_pts),
+             GST_TIME_ARGS (duration), chunk_info.size);
+         gst_buffer_unmap (split_buff, &chunk_info);
++        gst_ttp_trace_ts(&psink->trace, "pulsedirectsink_out",
++            chunk_pts, duration, chunk_info.size);
+       }
+     } else {
+       pa_stream_write_ts (psink->stream, info.data, info.size, NULL, 0,
+           PA_SEEK_RELATIVE, GST_BUFFER_PTS (buf), GST_BUFFER_DURATION (buf),
+           GST_BUFFER_IS_DISCONT (buf) ? PA_BUFFER_DISCONT : PA_BUFFER_NOFLAGS);
++      gst_ttp_trace_ts(&psink->trace, "pulsedirectsink_out",
++          GST_BUFFER_PTS (buf), GST_BUFFER_DURATION (buf), info.size);
+     }
+   }
+ 
+@@ -924,6 +940,10 @@ gst_pulsedirectsink_open_device (GstPulseDirectSink * psink)
+   GST_LOG_OBJECT (psink, "opened the device");
+ 
+   pa_threaded_mainloop_unlock (psink->mainloop);
++
++  gst_ttp_trace_newstream(&psink->trace, "pulsedirectsink_in");
++  gst_ttp_trace_newstream(&psink->trace, "pulsedirectsink_out");
++
+   return TRUE;
+ 
+   /* ERRORS */
+@@ -972,6 +992,8 @@ gst_pulsedirectsink_close_device (GstPulseDirectSink * psink)
+ 
+   pa_threaded_mainloop_unlock (psink->mainloop);
+ 
++  gst_ttp_trace_close(&psink->trace);
++
+   return TRUE;
+ }
+ 
+diff --git a/ext/pulse/pulsedirectsink.h b/ext/pulse/pulsedirectsink.h
+index d31b1dc7a..28af3e324 100644
+--- a/ext/pulse/pulsedirectsink.h
++++ b/ext/pulse/pulsedirectsink.h
+@@ -1,6 +1,6 @@
+ /*
+  * GStreamer
+- * Copyright (C) 2019 Linux Foundation. All rights reserved.
++ * Copyright (C) 2019-2020 The Linux Foundation. All rights reserved.
+  *
+  * This library is free software; you can redistribute it and/or
+  * modify it under the terms of the GNU Library General Public
+@@ -22,6 +22,7 @@
+ #define __GST_PULSEDIRECTSINK_H__
+ 
+ #include <gst/base/gstbasesink.h>
++#include <gst/trace_log.h>
+ 
+ #include <pulse/pulseaudio.h>
+ 
+@@ -71,6 +72,8 @@ struct _GstPulseDirectSink
+ 
+   GstStructure *properties;
+ 
++  gst_ttp_trace_log trace;
++
+   volatile gint unlocked;
+ };
+ 
+diff --git a/ext/pulse/pulsedirectsrc.c b/ext/pulse/pulsedirectsrc.c
+index 92cf26db0..c29cc76a5 100644
+--- a/ext/pulse/pulsedirectsrc.c
++++ b/ext/pulse/pulsedirectsrc.c
+@@ -307,6 +307,8 @@ gst_pulsedirectsrc_init (GstPulseDirectSrc * pulsesrc)
+   /* we operate in time */
+   gst_base_src_set_format (GST_BASE_SRC (pulsesrc), GST_FORMAT_TIME);
+   gst_base_src_set_do_timestamp (GST_BASE_SRC (pulsesrc), TRUE);
++
++  pulsesrc->trace = GST_TTP_TRACE_LOG_STATIC_INIT;
+ }
+ 
+ static gboolean
+@@ -374,6 +376,8 @@ gst_pulsedirectsrc_finalize (GObject * obj)
+ {
+   GstPulseDirectSrc *psrc = GST_PULSEDIRECTSRC_CAST (obj);
+ 
++  gst_ttp_trace_close(&psrc->trace);
++
+   g_free (psrc->server);
+   g_free (psrc->device);
+   g_free (psrc->client_name);
+@@ -887,6 +891,8 @@ gst_pulsedirectsrc_stream_request_cb (pa_stream * s, size_t length,
+       GST_LOG_OBJECT (pulsesrc,
+           " Peeked with ts length : %u  and ts %" GST_TIME_FORMAT,
+           pulsesrc->read_buffer_length, GST_TIME_ARGS (ts));
++      gst_ttp_trace_ts(&pulsesrc->trace, "pulsedirectsrc",
++          ts, (guint64)-1, pulsesrc->read_buffer_length);
+     } else {
+       if (pa_stream_peek (pulsesrc->stream, &pulsesrc->read_buffer,
+               &pulsesrc->read_buffer_length) < 0)
+@@ -1024,6 +1030,8 @@ gst_pulsedirectsrc_open (GstPulseDirectSrc * psrc)
+ 
+   pa_threaded_mainloop_unlock (pulsesrc->mainloop);
+ 
++  gst_ttp_trace_newstream(&pulsesrc->trace, "pulsedirectsrc");
++
+   return TRUE;
+ 
+   /* ERRORS */
+@@ -1048,6 +1056,8 @@ gst_pulsedirectsrc_close (GstPulseDirectSrc * pulsesrc)
+   pulsesrc->read_buffer = NULL;
+   pulsesrc->read_buffer_length = 0;
+ 
++  gst_ttp_trace_close(&pulsesrc->trace);
++
+   return TRUE;
+ }
+ 
+diff --git a/ext/pulse/pulsedirectsrc.h b/ext/pulse/pulsedirectsrc.h
+index c1ccb3f84..5a668cce5 100644
+--- a/ext/pulse/pulsedirectsrc.h
++++ b/ext/pulse/pulsedirectsrc.h
+@@ -28,6 +28,7 @@
+ #define __GST_PULSEDIRECT_SRC_H__
+ 
+ #include <gst/gst.h>
++#include <gst/trace_log.h>
+ 
+ #include <pulse/pulseaudio.h>
+ #include <pulse/thread-mainloop.h>
+@@ -90,6 +91,8 @@ struct _GstPulseDirectSrc
+   guint rate;
+   guint channels;
+   GstClockTime capture_interval;
++
++  gst_ttp_trace_log trace;
+ };
+ 
+ struct _GstPulseDirectSrcClass
+-- 
+2.29.0
+
