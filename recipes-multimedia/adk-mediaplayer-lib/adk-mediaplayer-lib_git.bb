@@ -41,7 +41,8 @@ FILES_${PN}-cli = "\
 
 RDEPENDS_${PN} = "gstreamer1.0-plugins-base-playback \
                   gstreamer1.0-plugins-base-app \
-                  libsystemdq"
+                  libsystemdq \
+                  audio-melod-gst-noship audio-melod-noship"
 RDEPENDS_${PN}-tests = "${PN}-data"
 
 PACKAGES =+ "${PN}-tests ${PN}-data ${PN}-cli"
