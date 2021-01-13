@@ -1,0 +1,156 @@
+From 082a53d339c718ebd42005ce0dfdb55eb81c0a12 Mon Sep 17 00:00:00 2001
+From: Raja Ganapathi Busam <rbusam@codeaurora.org>
+Date: Wed, 13 Jan 2021 19:54:08 +0530
+Subject: [PATCH] Support for DSD to fill the format info for caps negotiation
+
+Signed-off-by: Raja Ganapathi Busam <rbusam@codeaurora.org>
+---
+ ext/pulse/pulsedirectsrc.c | 64 +++++++++++++++++++++++++++++++++++++++-------
+ ext/pulse/pulseutil.c      | 11 +++++---
+ 2 files changed, 63 insertions(+), 12 deletions(-)
+ mode change 100644 => 100755 ext/pulse/pulsedirectsrc.c
+
+diff --git a/ext/pulse/pulsedirectsrc.c b/ext/pulse/pulsedirectsrc.c
+old mode 100644
+new mode 100755
+index c29cc76..04950e3
+--- a/ext/pulse/pulsedirectsrc.c
++++ b/ext/pulse/pulsedirectsrc.c
+@@ -1372,7 +1372,7 @@ gst_pulsedirectsrc_parse_caps (GstAudioRingBufferSpec * spec, GstCaps * caps)
+     gst_structure_get_int (structure, "channels", &info.channels);
+     gst_structure_get_int (structure, "rate", &info.rate);
+     spec->type = GST_AUDIO_RING_BUFFER_FORMAT_TYPE_DSD;
+-    GST_DEBUG ("channels %d rate %d", info.channels, info.rate);
++    GST_DEBUG ("channels %d rate %d bpf:%d", info.channels, info.rate, info.bpf);
+   } else if (g_str_equal (format, "audio/mpeg") &&
+       gst_structure_get_int (structure, "mpegaudioversion", &i) &&
+       (i == 1 || i == 2 || i == 3)) {
+@@ -1479,6 +1479,45 @@ gst_pulsedirectsrc_uref_buffer_queue (GstPulseDirectSrc * pulsesrc)
+   }
+ }
+ 
++/** Function to parse and fill the dsd format info */
++gboolean
++gst_pulse_fill_format_info_for_dsd (GstAudioRingBufferSpec * spec, pa_format_info ** f,
++    guint * rate, guint * channels)
++{
++  pa_format_info *format;
++  pa_sample_format_t sf = PA_SAMPLE_INVALID;
++  GstAudioInfo *ainfo = &spec->info;
++  GstStructure *structure;
++
++  format = pa_format_info_new ();
++
++  format->encoding = PA_ENCODING_PCM; // We are negotiating with HAL with pcm format
++  gint capture_freq, capture_channels;
++  gchar *capture_format;
++  structure = gst_caps_get_structure (spec->caps, 0);
++
++  if (gst_structure_get_int (structure, "capture-frequency", &capture_freq) == TRUE)
++    pa_format_info_set_rate (format, capture_freq);
++
++  if (gst_structure_get_int (structure, "capture-channels", &capture_channels) == TRUE)
++    pa_format_info_set_channels (format, capture_channels);
++
++  capture_format = gst_structure_get_string (structure, "capture-format");
++  if (capture_format)
++    sf = pa_parse_sample_format(capture_format);
++  pa_format_info_set_sample_format (format, sf);
++
++  if (rate)
++    *rate = capture_freq;
++  if (channels)
++    *channels = capture_channels;
++  GST_DEBUG ("rate = %d channels = %d capture_format =%s ", capture_freq, capture_channels, capture_format);
++  *f = format;
++
++  return TRUE;
++
++}
++
+ static gboolean
+ gst_pulsedirectsrc_create_stream (GstPulseDirectSrc * pulsesrc,
+     GstCaps ** caps, GstAudioRingBufferSpec * rspec)
+@@ -1553,9 +1592,15 @@ gst_pulsedirectsrc_create_stream (GstPulseDirectSrc * pulsesrc,
+     g_assert_not_reached ();
+   }
+ 
+-  if (!gst_pulse_fill_format_info (spec, &pulsesrc->format, &pulsesrc->rate,
+-          &pulsesrc->channels, FALSE))
+-    goto invalid_spec;
++  if (spec->type == GST_AUDIO_RING_BUFFER_FORMAT_TYPE_DSD) {
++    gst_pulse_fill_format_info_for_dsd (spec, &pulsesrc->format, &pulsesrc->rate,
++        &pulsesrc->channels);
++  } else {
++    if (!gst_pulse_fill_format_info (spec, &pulsesrc->format, &pulsesrc->rate,
++        &pulsesrc->channels, FALSE)){
++      goto invalid_spec;
++    }
++  }
+ 
+   if (pa_format_info_is_pcm (pulsesrc->format)) {
+     if (need_channel_layout) {
+@@ -1586,9 +1631,10 @@ gst_pulsedirectsrc_create_stream (GstPulseDirectSrc * pulsesrc,
+       gst_audio_channel_positions_to_valid_order (new_spec.info.position,
+           new_spec.info.channels);
+     }
+-    gst_caps_unref (*caps);
+-    *caps = gst_pulse_format_info_to_caps (pulsesrc->format);
+-
++    if (spec->type != GST_AUDIO_RING_BUFFER_FORMAT_TYPE_DSD) {
++      gst_caps_unref (*caps);
++      *caps = gst_pulse_format_info_to_caps (pulsesrc->format);
++    }
+     GST_DEBUG_OBJECT (pulsesrc, "Caps are %" GST_PTR_FORMAT, *caps);
+   }
+ 
+@@ -1754,8 +1800,8 @@ gst_pulsedirectsrc_prepare (GstPulseDirectSrc * pulsesrc,
+   wanted.fragsize =
+       gst_util_uint64_scale_round (pulsesrc->rate * spec->info.bpf,
+       pulsesrc->capture_interval, GST_MSECOND);
+-  GST_INFO_OBJECT (pulsesrc, "capture-interval %" G_GINT64_FORMAT,
+-      pulsesrc->capture_interval);
++  GST_INFO_OBJECT (pulsesrc, "capture-interval %" G_GINT64_FORMAT " pulsesrc rate:%u spec info bpf: %d",
++      pulsesrc->capture_interval, pulsesrc->rate, spec->info.bpf);
+ 
+   GST_INFO_OBJECT (pulsesrc, "maxlength: %d", wanted.maxlength);
+   GST_INFO_OBJECT (pulsesrc, "tlength:   %d", wanted.tlength);
+diff --git a/ext/pulse/pulseutil.c b/ext/pulse/pulseutil.c
+index 9f8307d..bff07d2 100644
+--- a/ext/pulse/pulseutil.c
++++ b/ext/pulse/pulseutil.c
+@@ -261,6 +261,9 @@ gst_pulse_fill_format_info (GstAudioRingBufferSpec * spec, pa_format_info ** f,
+     gboolean is_non_native = FALSE;
+     structure = gst_caps_get_structure (spec->caps, 0);
+ 
++    gst_structure_get_int(structure, "dsd-type", &dsdtype);
++    pa_format_info_set_prop_int (format, "dsd-type", dsdtype);
++
+     if (gst_structure_get_boolean (structure, "non-native",
+             &is_non_native) == TRUE) {
+       if (gst_structure_get_int (structure, "capture-frequency",
+@@ -272,8 +275,6 @@ gst_pulse_fill_format_info (GstAudioRingBufferSpec * spec, pa_format_info ** f,
+         }
+         pa_format_info_set_channels (format,
+             GST_AUDIO_INFO_CHANNELS (&spec->info));
+-        gst_structure_get_int(structure, "dsd-type", &dsdtype);
+-        pa_format_info_set_prop_int (format, "dsd-type", dsdtype);
+       }
+     }
+   } else if (spec->type == GST_AUDIO_RING_BUFFER_FORMAT_TYPE_MU_LAW) {
+@@ -476,7 +477,11 @@ gst_pulse_channel_map_to_gst (const pa_channel_map *
+ 
+   channels = GST_AUDIO_INFO_CHANNELS (&spec->info);
+ 
+-  g_return_val_if_fail (map->channels == channels, NULL);
++  GST_DEBUG ("Inside gst_pulse_channel_map_to_gst channel->map = %d channels = %d",
++    map->channels, channels);
++  /* For DSD capture-channels and channels are not same, so skipping this assert */
++  if (spec->type != GST_AUDIO_RING_BUFFER_FORMAT_TYPE_DSD)
++    g_return_val_if_fail (map->channels == channels, NULL);
+ 
+   pos = spec->info.position;
+ 
+-- 
+2.7.4
+
