@@ -1,19 +1,16 @@
-From 082a53d339c718ebd42005ce0dfdb55eb81c0a12 Mon Sep 17 00:00:00 2001
+From b5be0e9c89d82284552fe9235bff55815f29eba6 Mon Sep 17 00:00:00 2001
 From: Raja Ganapathi Busam <rbusam@codeaurora.org>
 Date: Wed, 13 Jan 2021 19:54:08 +0530
 Subject: [PATCH] Support for DSD to fill the format info for caps negotiation
 
 Signed-off-by: Raja Ganapathi Busam <rbusam@codeaurora.org>
 ---
- ext/pulse/pulsedirectsrc.c | 64 +++++++++++++++++++++++++++++++++++++++-------
- ext/pulse/pulseutil.c      | 11 +++++---
- 2 files changed, 63 insertions(+), 12 deletions(-)
- mode change 100644 => 100755 ext/pulse/pulsedirectsrc.c
+ ext/pulse/pulsedirectsrc.c | 68 +++++++++++++++++++++++++++++++++++++++-------
+ ext/pulse/pulseutil.c      | 11 ++++++--
+ 2 files changed, 66 insertions(+), 13 deletions(-)
 
 diff --git a/ext/pulse/pulsedirectsrc.c b/ext/pulse/pulsedirectsrc.c
-old mode 100644
-new mode 100755
-index c29cc76..04950e3
+index c29cc76..f4dfac7 100644
 --- a/ext/pulse/pulsedirectsrc.c
 +++ b/ext/pulse/pulsedirectsrc.c
 @@ -1372,7 +1372,7 @@ gst_pulsedirectsrc_parse_caps (GstAudioRingBufferSpec * spec, GstCaps * caps)
@@ -90,7 +87,18 @@ index c29cc76..04950e3
  
    if (pa_format_info_is_pcm (pulsesrc->format)) {
      if (need_channel_layout) {
-@@ -1586,9 +1631,10 @@ gst_pulsedirectsrc_create_stream (GstPulseDirectSrc * pulsesrc,
+@@ -1563,7 +1608,9 @@ gst_pulsedirectsrc_create_stream (GstPulseDirectSrc * pulsesrc,
+       pa_channel_map_init_auto (&channel_map, pulsesrc->channels,
+           PA_CHANNEL_MAP_DEFAULT);
+     }
+-
++    if (spec->type == GST_AUDIO_RING_BUFFER_FORMAT_TYPE_DSD) {
++      pa_channel_map_init_auto (&channel_map, pulsesrc->channels, PA_CHANNEL_MAP_DEFAULT);
++    }
+     pa_format_info_set_channel_map (pulsesrc->format, &channel_map);
+   }
+ 
+@@ -1586,9 +1633,10 @@ gst_pulsedirectsrc_create_stream (GstPulseDirectSrc * pulsesrc,
        gst_audio_channel_positions_to_valid_order (new_spec.info.position,
            new_spec.info.channels);
      }
@@ -104,7 +112,7 @@ index c29cc76..04950e3
      GST_DEBUG_OBJECT (pulsesrc, "Caps are %" GST_PTR_FORMAT, *caps);
    }
  
-@@ -1754,8 +1800,8 @@ gst_pulsedirectsrc_prepare (GstPulseDirectSrc * pulsesrc,
+@@ -1754,8 +1802,8 @@ gst_pulsedirectsrc_prepare (GstPulseDirectSrc * pulsesrc,
    wanted.fragsize =
        gst_util_uint64_scale_round (pulsesrc->rate * spec->info.bpf,
        pulsesrc->capture_interval, GST_MSECOND);
