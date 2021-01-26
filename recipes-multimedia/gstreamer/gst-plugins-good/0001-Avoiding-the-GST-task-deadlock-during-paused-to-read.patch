@@ -1,0 +1,27 @@
+From e490d12839ad6b0a22a84b4dfc8e4f0875807140 Mon Sep 17 00:00:00 2001
+From: Raja Ganapathi Busam <rbusam@codeaurora.org>
+Date: Tue, 26 Jan 2021 18:16:53 +0530
+Subject: [PATCH] Avoiding the GST task deadlock during paused to ready state
+
+Signed-off-by: Raja Ganapathi Busam <rbusam@codeaurora.org>
+---
+ ext/pulse/pulsedirectsrc.c | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/ext/pulse/pulsedirectsrc.c b/ext/pulse/pulsedirectsrc.c
+index f4dfac7..1863c00 100644
+--- a/ext/pulse/pulsedirectsrc.c
++++ b/ext/pulse/pulsedirectsrc.c
+@@ -1263,6 +1263,9 @@ gst_pulsedirectsrc_change_state (GstElement * element,
+       gst_pulsedirectsrc_set_corked (this, TRUE, FALSE);
+       pa_threaded_mainloop_unlock (this->mainloop);
+       break;
++     case GST_STATE_CHANGE_PAUSED_TO_READY:
++       this->stream_connected = FALSE;
++       break;
+     default:
+       break;
+   }
+-- 
+2.7.4
+
