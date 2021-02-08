@@ -6,8 +6,11 @@ DEPENDS = "gstreamer1.0 \
            adk-config \
            audio-qap-wrapper \
            configdb \
-           gtest"
+           gtest \
+           adk-utils"
 DEPENDS_append_qcs40x = " audio-melod-gst-noship"
+DEPENDS_append_sdmsteppe = " audio-melod-gst-noship"
+DEPENDS_append_qrb5165 = " audio-melod-gst-noship"
 LICENSE = "BSD-3-Clause"
 LIC_FILES_CHKSUM = "file://${COREBASE}/meta/files/common-licenses/${LICENSE};md5=550794465ba0ec5312d6919e203a55f9"
 
@@ -19,7 +22,7 @@ S = "${WORKDIR}/${BPN}"
 EXTRA_OECMAKE = " \
                  -DDATA_DIR="/usr/share/${BPN}/media" \
                  -DCONFIG_MEDIAPLAYER_DB="/data/adk.mediaplayer.db" \
-                 ${@bb.utils.contains('BASEMACHINE', 'qcs40x', '-DBASEMACHINE=${BASEMACHINE}', '', d)} \
+                 -DBASEMACHINE=${BASEMACHINE} \
                 "
 
 inherit cmake pkgconfig
@@ -40,7 +43,10 @@ FILES_${PN}-cli = "\
 
 RDEPENDS_${PN} = "gstreamer1.0-plugins-base-playback \
                   gstreamer1.0-plugins-base-app \
-                  libsystemdq"
+                  libsystemdq \
+                  audio-melod-gst-noship audio-melod-noship"
 RDEPENDS_${PN}-tests = "${PN}-data"
 
 PACKAGES =+ "${PN}-tests ${PN}-data ${PN}-cli"
+
+PACKAGE_ARCH = "${MACHINE_ARCH}"

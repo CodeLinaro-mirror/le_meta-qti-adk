@@ -51,8 +51,8 @@ INSERT INTO meta_table(value_type,value_constraints,description) VALUES ("str",N
 INSERT INTO "config_table" VALUES('voiceui.framework.fullclients.info.0.version','1.8','1.8',7,0,0);
 
 INSERT INTO "config_table" VALUES("voiceui.avs.credentialfile","/data/AlexaClientConfig.json","/data",7,0,0);
-INSERT INTO "config_table" VALUES("voiceui.avs.clientid","amzn1.application-oa2-client.1a726446b84c43c191ee3ec166f0d338","amzn1.application-oa2-client.1a726446b84c43c191ee3ec166f0d338",7,0,0);
-INSERT INTO "config_table" VALUES("voiceui.avs.productid","QCReference","QCReference",7,0,0);
+INSERT INTO "config_table" VALUES("voiceui.avs.clientid","amzn1.application-oa2-client.93492a4af127422a9f26ca293c02e68d","amzn1.application-oa2-client.93492a4af127422a9f26ca293c02e68d",7,0,0);
+INSERT INTO "config_table" VALUES("voiceui.avs.productid","QcomReference ","QcomReference ",7,0,0);
 INSERT INTO "config_table" VALUES("voiceui.avs.cblauthdb","/data/cblAuthDelegate.db","/data/cblAuthDelegate.db",7,0,0);
 INSERT INTO "config_table" VALUES("voiceui.avs.soundmodel","/data/voice-ui-framework/sm3_gmm_0703_cnn_jan08_Alexa.uim","/data/voice-ui-framework/sm3_gmm_0703_cnn_jan08_Alexa.uim",7,0,0);
 INSERT INTO "config_table" VALUES("voiceui.avs.stage1.confidence","0","0",7,0,0);
