@@ -18,6 +18,7 @@ SRC_URI += "\
   file://02_observer_id_cleanup.patch\
   file://03_async_rx_thread.patch\
   file://04_mcast_membership_drop.patch\
+  file://05-expose_handle.patch\
 "
 
 
