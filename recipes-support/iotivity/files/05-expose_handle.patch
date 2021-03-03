@@ -1,0 +1,563 @@
+From b8242b8c6acffa1aa234386c55d6aa62fc38fd6d Mon Sep 17 00:00:00 2001
+From: Jehan Bing <jbing@codeaurora.org>
+Date: Thu, 25 Feb 2021 10:08:48 -0800
+Subject: [PATCH] Add/update API to expose a cancellation handle
+
+APIs based on discovery leave a long-lived context which take a long time
+(2h) to be freed if ever. This cause a memory leak (or an appearance)
+depending on how they are used.
+
+Expose the handle that get created for those API so the caller can
+explicitly free those contexts.
+---
+ resource/include/IClientWrapper.h         |  8 +++-
+ resource/include/InProcClientWrapper.h    |  8 +++-
+ resource/include/OCPlatform.h             | 17 ++++++--
+ resource/include/OCPlatform_impl.h        | 20 ++++++++--
+ resource/include/OutOfProcClientWrapper.h | 12 ++++--
+ resource/src/InProcClientWrapper.cpp      | 22 ++++++++++-
+ resource/src/OCPlatform.cpp               | 42 +++++++++++++++++---
+ resource/src/OCPlatform_impl.cpp          | 48 ++++++++++++++++++-----
+ 8 files changed, 146 insertions(+), 31 deletions(-)
+
+diff --git a/resource/include/IClientWrapper.h b/resource/include/IClientWrapper.h
+index 13245b578..59fa38d32 100644
+--- a/resource/include/IClientWrapper.h
++++ b/resource/include/IClientWrapper.h
+@@ -1,4 +1,6 @@
+ //******************************************************************
++// Copyright (c) 2021 The Linux Foundation. All rights reserved.
++// Not a contribution.
+ //
+ // Copyright 2014 Intel Mobile Communications GmbH All Rights Reserved.
+ //
+@@ -39,7 +41,7 @@ namespace OC
+         IClientWrapper()
+         {}
+ 
+-        virtual OCStackResult ListenForResource(const std::string& serviceUrl,
++        virtual OCStackResult ListenForResource(OCDoHandle* handle, const std::string& serviceUrl,
+                         const std::string& resourceType,
+                         OCConnectivityType connectivityType,
+                         FindCallback& callback,
+@@ -65,7 +67,7 @@ namespace OC
+                         FindErrorCallback& errorCallback,
+                         QualityOfService QoS) = 0;
+ 
+-        virtual OCStackResult ListenForDevice(const std::string& serviceUrl,
++        virtual OCStackResult ListenForDevice(OCDoHandle* handle, const std::string& serviceUrl,
+                         const std::string& deviceURI,
+                         OCConnectivityType connectivityType,
+                         FindDeviceCallback& callback,
+@@ -124,6 +126,8 @@ namespace OC
+ 
+         virtual OCStackResult UnsubscribePresence(OCDoHandle handle) =0;
+ 
++        virtual OCStackResult CancelHandle(OCDoHandle handle) = 0;
++
+ #ifdef WITH_CLOUD
+         virtual OCStackResult SubscribeDevicePresence(OCDoHandle* handle,
+                                                       const std::string& host,
+diff --git a/resource/include/InProcClientWrapper.h b/resource/include/InProcClientWrapper.h
+index 51acc62eb..fe3fa5eff 100644
+--- a/resource/include/InProcClientWrapper.h
++++ b/resource/include/InProcClientWrapper.h
+@@ -1,4 +1,6 @@
+ //******************************************************************
++// Copyright (c) 2021 The Linux Foundation. All rights reserved.
++// Not a contribution.
+ //
+ // Copyright 2014 Intel Mobile Communications GmbH All Rights Reserved.
+ //
+@@ -133,7 +135,7 @@ namespace OC
+                             PlatformConfig cfg);
+         virtual ~InProcClientWrapper();
+ 
+-        virtual OCStackResult ListenForResource(const std::string& serviceUrl,
++        virtual OCStackResult ListenForResource(OCDoHandle* handle, const std::string& serviceUrl,
+             const std::string& resourceType, OCConnectivityType transportFlags,
+             FindCallback& callback, QualityOfService QoS);
+ 
+@@ -150,7 +152,7 @@ namespace OC
+             const std::string& resourceType, OCConnectivityType transportFlags,
+             FindCallback& callback, FindErrorCallback& errorCallback, QualityOfService QoS);
+ 
+-        virtual OCStackResult ListenForDevice(const std::string& serviceUrl,
++        virtual OCStackResult ListenForDevice(OCDoHandle* handle, const std::string& serviceUrl,
+             const std::string& deviceURI, OCConnectivityType transportFlags,
+             FindDeviceCallback& callback, QualityOfService QoS);
+ 
+@@ -203,6 +205,8 @@ namespace OC
+ 
+         virtual OCStackResult UnsubscribePresence(OCDoHandle handle);
+ 
++        virtual OCStackResult CancelHandle(OCDoHandle handle);
++
+ #ifdef WITH_CLOUD
+         virtual OCStackResult SubscribeDevicePresence(OCDoHandle* handle,
+                                                       const std::string& host,
+diff --git a/resource/include/OCPlatform.h b/resource/include/OCPlatform.h
+index e0bec2ff4..ca5716b8f 100644
+--- a/resource/include/OCPlatform.h
++++ b/resource/include/OCPlatform.h
+@@ -1,4 +1,6 @@
+ //******************************************************************
++// Copyright (c) 2021 The Linux Foundation. All rights reserved.
++// Not a contribution.
+ //
+ // Copyright 2014 Intel Mobile Communications GmbH All Rights Reserved.
+ //
+@@ -158,6 +160,8 @@ namespace OC
+          */
+         OCStackResult findResource(const std::string& host, const std::string& resourceURI,
+                     OCConnectivityType connectivityType, FindCallback resourceHandler);
++        OCStackResult findResource(OCDoHandle* handle, const std::string& host, const std::string& resourceURI,
++                    OCConnectivityType connectivityType, FindCallback resourceHandler);
+         /**
+          * @overload
+          *
+@@ -184,7 +188,7 @@ namespace OC
+            object in FindCallback. To use a TCP endpoint that has been received by getAllHosts(),
+            user must use the setHost() function.
+          */
+-        OCStackResult findResource(const std::string& host, const std::string& resourceURI,
++        OCStackResult findResource(OCDoHandle* handle, const std::string& host, const std::string& resourceURI,
+                     OCConnectivityType connectivityType, FindCallback resourceHandler,
+                     QualityOfService QoS);
+ 
+@@ -229,6 +233,8 @@ namespace OC
+          */
+         OCStackResult getDeviceInfo(const std::string& host, const std::string& deviceURI,
+                     OCConnectivityType connectivityType, FindDeviceCallback deviceInfoHandler);
++        OCStackResult getDeviceInfo(OCDoHandle* handle, const std::string& host, const std::string& deviceURI,
++                    OCConnectivityType connectivityType, FindDeviceCallback deviceInfoHandler);
+         /**
+          * @overload
+          *
+@@ -241,7 +247,7 @@ namespace OC
+          * @param QoS the quality of communication
+          * @see getDeviceInfo(const std::string&, const std::string&, OCConnectivityType, FindDeviceCallback)
+          */
+-        OCStackResult getDeviceInfo(const std::string& host, const std::string& deviceURI,
++        OCStackResult getDeviceInfo(OCDoHandle* handle, const std::string& host, const std::string& deviceURI,
+                     OCConnectivityType connectivityType, FindDeviceCallback deviceInfoHandler,
+                     QualityOfService QoS);
+ 
+@@ -263,6 +269,9 @@ namespace OC
+          */
+         OCStackResult getPlatformInfo(const std::string& host, const std::string& platformURI,
+                     OCConnectivityType connectivityType, FindPlatformCallback platformInfoHandler);
++        OCStackResult getPlatformInfo(OCDoHandle* handle, const std::string& host, const std::string& platformURI,
++                    OCConnectivityType connectivityType, FindPlatformCallback platformInfoHandler);
++
+         /**
+          * @overload
+          *
+@@ -275,7 +284,7 @@ namespace OC
+          * @param QoS the quality of communication
+          * @see getPlatformInfo(const std::string&, const std::string&, OCConnectivityType, FindPlatformCallback)
+          */
+-        OCStackResult getPlatformInfo(const std::string& host, const std::string& platformURI,
++        OCStackResult getPlatformInfo(OCDoHandle* handle, const std::string& host, const std::string& platformURI,
+                     OCConnectivityType connectivityType, FindPlatformCallback platformInfoHandler,
+                     QualityOfService QoS);
+ 
+@@ -644,6 +653,8 @@ namespace OC
+          */
+         OCStackResult unsubscribePresence(OCPresenceHandle presenceHandle);
+ 
++        OCStackResult cancelHandle(OCDoHandle handle);
++
+ #ifdef WITH_CLOUD
+         /**
+          * Subscribes to a server's device presence change events.
+diff --git a/resource/include/OCPlatform_impl.h b/resource/include/OCPlatform_impl.h
+index 9ec48c414..2680f3ccc 100644
+--- a/resource/include/OCPlatform_impl.h
++++ b/resource/include/OCPlatform_impl.h
+@@ -1,4 +1,6 @@
+ //******************************************************************
++// Copyright (c) 2021 The Linux Foundation. All rights reserved.
++// Not a contribution.
+ //
+ // Copyright 2014 Intel Mobile Communications GmbH All Rights Reserved.
+ //
+@@ -78,8 +80,10 @@ namespace OC
+ 
+         OCStackResult findResource(const std::string& host, const std::string& resourceURI,
+                     OCConnectivityType connectivityType, FindCallback resourceHandler);
++        OCStackResult findResource(OCDoHandle* handle, const std::string& host, const std::string& resourceURI,
++                    OCConnectivityType connectivityType, FindCallback resourceHandler);
+ 
+-        OCStackResult findResource(const std::string& host, const std::string& resourceURI,
++        OCStackResult findResource(OCDoHandle* handle, const std::string& host, const std::string& resourceURI,
+                     OCConnectivityType connectivityType, FindCallback resourceHandler,
+                     QualityOfService QoS);
+ 
+@@ -101,15 +105,19 @@ namespace OC
+ 
+         OCStackResult getDeviceInfo(const std::string& host, const std::string& deviceURI,
+                     OCConnectivityType connectivityType, FindDeviceCallback deviceInfoHandler);
++        OCStackResult getDeviceInfo(OCDoHandle* handle, const std::string& host, const std::string& deviceURI,
++                    OCConnectivityType connectivityType, FindDeviceCallback deviceInfoHandler);
+ 
+-        OCStackResult getDeviceInfo(const std::string& host, const std::string& deviceURI,
++        OCStackResult getDeviceInfo(OCDoHandle* handle, const std::string& host, const std::string& deviceURI,
+                     OCConnectivityType connectivityType, FindDeviceCallback deviceInfoHandler,
+                     QualityOfService QoS);
+ 
+         OCStackResult getPlatformInfo(const std::string& host, const std::string& platformURI,
+                     OCConnectivityType connectivityType, FindPlatformCallback platformInfoHandler);
++        OCStackResult getPlatformInfo(OCDoHandle* handle, const std::string& host, const std::string& platformURI,
++                    OCConnectivityType connectivityType, FindPlatformCallback platformInfoHandler);
+ 
+-        OCStackResult getPlatformInfo(const std::string& host, const std::string& platformURI,
++        OCStackResult getPlatformInfo(OCDoHandle* handle, const std::string& host, const std::string& platformURI,
+                     OCConnectivityType connectivityType, FindPlatformCallback platformInfoHandler,
+                     QualityOfService QoS);
+ 
+@@ -126,7 +134,9 @@ namespace OC
+          */
+         OCStackResult getDeviceInfo(const std::string& host, const std::string& deviceURI,
+                     FindDeviceCallback deviceInfoHandler);
+-        OCStackResult getDeviceInfo(const std::string& host, const std::string& deviceURI,
++        OCStackResult getDeviceInfo(OCDoHandle* handle, const std::string& host, const std::string& deviceURI,
++                    FindDeviceCallback deviceInfoHandler);
++        OCStackResult getDeviceInfo(OCDoHandle* handle, const std::string& host, const std::string& deviceURI,
+                     FindDeviceCallback deviceInfoHandler, QualityOfService QoS);
+ 
+         /**
+@@ -303,6 +313,8 @@ namespace OC
+                         SubscribeCallback presenceHandler);
+         OCStackResult unsubscribePresence(OCPresenceHandle presenceHandle);
+ 
++        OCStackResult cancelHandle(OCDoHandle handle);
++
+ #ifdef WITH_CLOUD
+         OCStackResult subscribeDevicePresence(OCPresenceHandle& presenceHandle,
+                                               const std::string& host,
+diff --git a/resource/include/OutOfProcClientWrapper.h b/resource/include/OutOfProcClientWrapper.h
+index 74d9b67d5..dcf41396a 100644
+--- a/resource/include/OutOfProcClientWrapper.h
++++ b/resource/include/OutOfProcClientWrapper.h
+@@ -1,4 +1,6 @@
+ //******************************************************************
++// Copyright (c) 2021 The Linux Foundation. All rights reserved.
++// Not a contribution.
+ //
+ // Copyright 2014 Intel Mobile Communications GmbH All Rights Reserved.
+ //
+@@ -42,7 +44,7 @@ namespace OC
+             return OC_STACK_NOTIMPL;
+         }
+ 
+-        virtual OCStackResult ListenForResource(const std::string& /*servUrl*/,
++        virtual OCStackResult ListenForResource(OCDoHandle* /*handle*/, const std::string& /*servUrl*/,
+                                                 const std::string& /*rsrcType*/,
+                                                 OCConnectivityType /*connType*/,
+                                                 FindCallback& /*callback*/,
+@@ -72,14 +74,14 @@ namespace OC
+                                                      QualityOfService /*QoS*/)
+             {return OC_STACK_NOTIMPL;}
+ 
+-        virtual OCStackResult ListenForDevice(const std::string& /*serviceUrl*/,
++        virtual OCStackResult ListenForDevice(OCDoHandle* /*handle*/, const std::string& /*serviceUrl*/,
+                                               const std::string& /*deviceURI*/,
+                                               OCConnectivityType /*connType*/,
+                                               FindDeviceCallback& /*callback*/,
+                                               QualityOfService /*QoS*/)
+             {return OC_STACK_NOTIMPL;}
+ 
+-        virtual OCStackResult ListenForDevice(const std::string& /*serviceUrl*/,
++        virtual OCStackResult ListenForDevice(OCDoHandle* /*handle*/, const std::string& /*serviceUrl*/,
+                                               const std::string& /*deviceURI*/,
+                                               FindDeviceCallback& /*callback*/,
+                                               QualityOfService /*QoS*/)
+@@ -148,6 +150,10 @@ namespace OC
+ 
+         virtual OCStackResult UnsubscribePresence(OCDoHandle /*handle*/)
+             {return OC_STACK_NOTIMPL;}
++
++        virtual OCStackResult CancelHandle(OCDoHandle /*handle*/)
++            {return OC_STACK_NOTIMPL;}
++
+ #ifdef WITH_CLOUD
+         virtual OCStackResult SubscribeDevicePresence(
+             OCDoHandle* /*handle*/,
+diff --git a/resource/src/InProcClientWrapper.cpp b/resource/src/InProcClientWrapper.cpp
+index 2b1da748b..f317a6238 100644
+--- a/resource/src/InProcClientWrapper.cpp
++++ b/resource/src/InProcClientWrapper.cpp
+@@ -1,4 +1,6 @@
+ //******************************************************************
++// Copyright (c) 2021 The Linux Foundation. All rights reserved.
++// Not a contribution.
+ //
+ // Copyright 2014 Intel Mobile Communications GmbH All Rights Reserved.
+ //
+@@ -281,6 +283,7 @@ namespace OC
+     }
+ 
+     OCStackResult InProcClientWrapper::ListenForResource(
++            OCDoHandle* handle,
+             const std::string& serviceUrl,
+             const std::string& resourceType,
+             OCConnectivityType connectivityType,
+@@ -306,7 +309,7 @@ namespace OC
+         if (cLock)
+         {
+             std::lock_guard<std::recursive_mutex> lock(*cLock);
+-            result = OCDoResource(nullptr, OC_REST_DISCOVER,
++            result = OCDoResource(handle, OC_REST_DISCOVER,
+                                   resourceUri.str().c_str(),
+                                   nullptr, nullptr, connectivityType,
+                                   static_cast<OCQualityOfService>(QoS),
+@@ -705,6 +708,7 @@ namespace OC
+     }
+ 
+     OCStackResult InProcClientWrapper::ListenForDevice(
++            OCDoHandle* handle,
+             const std::string& serviceUrl,
+             const std::string& deviceURI,
+             OCConnectivityType connectivityType,
+@@ -731,7 +735,7 @@ namespace OC
+         if (cLock)
+         {
+             std::lock_guard<std::recursive_mutex> lock(*cLock);
+-            result = OCDoResource(nullptr, OC_REST_DISCOVER,
++            result = OCDoResource(handle, OC_REST_DISCOVER,
+                                   deviceUri.str().c_str(),
+                                   nullptr, nullptr, connectivityType,
+                                   static_cast<OCQualityOfService>(QoS),
+@@ -1431,6 +1435,20 @@ namespace OC
+         return result;
+     }
+ 
++    OCStackResult InProcClientWrapper::CancelHandle(OCDoHandle handle) {
++        OCStackResult result;
++        auto cLock = m_csdkLock.lock();
++
++        if (cLock) {
++            std::lock_guard<std::recursive_mutex> lock(*cLock);
++            result = OCCancel(handle, OC_LOW_QOS, NULL, 0);
++        } else {
++            result = OC_STACK_ERROR;
++        }
++
++        return result;
++    }
++
+ #ifdef WITH_CLOUD
+     OCStackResult InProcClientWrapper::SubscribeDevicePresence(OCDoHandle* handle,
+                                                                const std::string& host,
+diff --git a/resource/src/OCPlatform.cpp b/resource/src/OCPlatform.cpp
+index bce9e7987..89b9fabf4 100644
+--- a/resource/src/OCPlatform.cpp
++++ b/resource/src/OCPlatform.cpp
+@@ -1,4 +1,6 @@
+ //******************************************************************
++// Copyright (c) 2021 The Linux Foundation. All rights reserved.
++// Not a contribution.
+ //
+ // Copyright 2014 Intel Mobile Communications GmbH All Rights Reserved.
+ //
+@@ -101,14 +103,22 @@ namespace OC
+             return OCPlatform_impl::Instance().findResource(host, resourceName,
+                                  connectivityType, resourceHandler);
+         }
++        OCStackResult findResource(OCDoHandle* handle, const std::string& host,
++                                 const std::string& resourceName,
++                                 OCConnectivityType connectivityType,
++                                 FindCallback resourceHandler)
++        {
++            return OCPlatform_impl::Instance().findResource(handle, host, resourceName,
++                                 connectivityType, resourceHandler);
++        }
+ 
+-        OCStackResult findResource(const std::string& host,
++        OCStackResult findResource(OCDoHandle* handle, const std::string& host,
+                                  const std::string& resourceName,
+                                  OCConnectivityType connectivityType,
+                                  FindCallback resourceHandler,
+                                  QualityOfService QoS)
+         {
+-            return OCPlatform_impl::Instance().findResource(host, resourceName,
++            return OCPlatform_impl::Instance().findResource(handle, host, resourceName,
+                                  connectivityType, resourceHandler, QoS);
+         }
+ 
+@@ -157,14 +167,22 @@ namespace OC
+             return OCPlatform_impl::Instance().getDeviceInfo(host, deviceURI,
+                                  connectivityType, deviceInfoHandler);
+         }
++        OCStackResult getDeviceInfo(OCDoHandle* handle, const std::string& host,
++                                 const std::string& deviceURI,
++                                 OCConnectivityType connectivityType,
++                                 FindDeviceCallback deviceInfoHandler)
++        {
++            return OCPlatform_impl::Instance().getDeviceInfo(handle, host, deviceURI,
++                                 connectivityType, deviceInfoHandler);
++        }
+ 
+-        OCStackResult getDeviceInfo(const std::string& host,
++        OCStackResult getDeviceInfo(OCDoHandle* handle, const std::string& host,
+                                  const std::string& deviceURI,
+                                  OCConnectivityType connectivityType,
+                                  FindDeviceCallback deviceInfoHandler,
+                                  QualityOfService QoS)
+         {
+-            return OCPlatform_impl::Instance().getDeviceInfo(host, deviceURI, connectivityType,
++            return OCPlatform_impl::Instance().getDeviceInfo(handle, host, deviceURI, connectivityType,
+                                  deviceInfoHandler, QoS);
+         }
+ 
+@@ -176,14 +194,22 @@ namespace OC
+             return OCPlatform_impl::Instance().getPlatformInfo(host, platformURI,
+                                  connectivityType, platformInfoHandler);
+         }
++        OCStackResult getPlatformInfo(OCDoHandle* handle, const std::string& host,
++                                 const std::string& platformURI,
++                                 OCConnectivityType connectivityType,
++                                 FindPlatformCallback platformInfoHandler)
++        {
++            return OCPlatform_impl::Instance().getPlatformInfo(handle, host, platformURI,
++                                 connectivityType, platformInfoHandler);
++        }
+ 
+-        OCStackResult getPlatformInfo(const std::string& host,
++        OCStackResult getPlatformInfo(OCDoHandle* handle, const std::string& host,
+                                  const std::string& platformURI,
+                                  OCConnectivityType connectivityType,
+                                  FindPlatformCallback platformInfoHandler,
+                                  QualityOfService QoS)
+         {
+-            return OCPlatform_impl::Instance().getPlatformInfo(host, platformURI, connectivityType,
++            return OCPlatform_impl::Instance().getPlatformInfo(handle, host, platformURI, connectivityType,
+                                  platformInfoHandler, QoS);
+         }
+ 
+@@ -336,6 +362,10 @@ namespace OC
+             return OCPlatform_impl::Instance().unsubscribePresence(presenceHandle);
+         }
+ 
++        OCStackResult cancelHandle(OCDoHandle handle) {
++            return OCPlatform_impl::Instance().cancelHandle(handle);
++        }
++
+ #ifdef WITH_CLOUD
+         OCStackResult subscribeDevicePresence(OCPresenceHandle& presenceHandle,
+                                               const std::string& host,
+diff --git a/resource/src/OCPlatform_impl.cpp b/resource/src/OCPlatform_impl.cpp
+index 93ccecdef..66ed0a4f0 100644
+--- a/resource/src/OCPlatform_impl.cpp
++++ b/resource/src/OCPlatform_impl.cpp
+@@ -1,4 +1,6 @@
+ //******************************************************************
++// Copyright (c) 2021 The Linux Foundation. All rights reserved.
++// Not a contribution.
+ //
+ // Copyright 2014 Intel Mobile Communications GmbH All Rights Reserved.
+ //
+@@ -336,17 +338,24 @@ namespace OC
+                                             OCConnectivityType connectivityType,
+                                             FindCallback resourceHandler)
+     {
+-        return findResource(host, resourceName, connectivityType, resourceHandler, m_cfg.QoS);
++        return findResource(nullptr, host, resourceName, connectivityType, resourceHandler, m_cfg.QoS);
++    }
++    OCStackResult OCPlatform_impl::findResource(OCDoHandle* handle, const std::string& host,
++                                            const std::string& resourceName,
++                                            OCConnectivityType connectivityType,
++                                            FindCallback resourceHandler)
++    {
++        return findResource(handle, host, resourceName, connectivityType, resourceHandler, m_cfg.QoS);
+     }
+ 
+-    OCStackResult OCPlatform_impl::findResource(const std::string& host,
++    OCStackResult OCPlatform_impl::findResource(OCDoHandle* handle, const std::string& host,
+                                             const std::string& resourceName,
+                                             OCConnectivityType connectivityType,
+                                             FindCallback resourceHandler,
+                                             QualityOfService QoS)
+     {
+         return checked_guard(m_client, &IClientWrapper::ListenForResource,
+-                             host, resourceName, connectivityType, resourceHandler, QoS);
++                             handle, host, resourceName, connectivityType, resourceHandler, QoS);
+     }
+ 
+     OCStackResult OCPlatform_impl::findResource(const std::string& host,
+@@ -398,18 +407,26 @@ namespace OC
+                                             OCConnectivityType connectivityType,
+                                             FindDeviceCallback deviceInfoHandler)
+     {
+-        return result_guard(getDeviceInfo(host, deviceURI, connectivityType,
++        return result_guard(getDeviceInfo(nullptr, host, deviceURI, connectivityType,
++               deviceInfoHandler, m_cfg.QoS));
++    }
++    OCStackResult OCPlatform_impl::getDeviceInfo(OCDoHandle* handle, const std::string& host,
++                                            const std::string& deviceURI,
++                                            OCConnectivityType connectivityType,
++                                            FindDeviceCallback deviceInfoHandler)
++   {
++        return result_guard(getDeviceInfo(handle, host, deviceURI, connectivityType,
+                deviceInfoHandler, m_cfg.QoS));
+     }
+ 
+-    OCStackResult OCPlatform_impl::getDeviceInfo(const std::string& host,
++    OCStackResult OCPlatform_impl::getDeviceInfo(OCDoHandle* handle, const std::string& host,
+                                             const std::string& deviceURI,
+                                             OCConnectivityType connectivityType,
+                                             FindDeviceCallback deviceInfoHandler,
+                                             QualityOfService QoS)
+     {
+         return checked_guard(m_client, &IClientWrapper::ListenForDevice,
+-                             host, deviceURI, connectivityType, deviceInfoHandler, QoS);
++                             handle, host, deviceURI, connectivityType, deviceInfoHandler, QoS);
+     }
+ 
+     OCStackResult OCPlatform_impl::getPlatformInfo(const std::string& host,
+@@ -417,18 +434,26 @@ namespace OC
+                                             OCConnectivityType connectivityType,
+                                             FindPlatformCallback platformInfoHandler)
+     {
+-        return result_guard(getPlatformInfo(host, platformURI, connectivityType,
++        return result_guard(getPlatformInfo(nullptr, host, platformURI, connectivityType,
++               platformInfoHandler, m_cfg.QoS));
++    }
++    OCStackResult OCPlatform_impl::getPlatformInfo(OCDoHandle* handle, const std::string& host,
++                                            const std::string& platformURI,
++                                            OCConnectivityType connectivityType,
++                                            FindPlatformCallback platformInfoHandler)
++    {
++        return result_guard(getPlatformInfo(handle, host, platformURI, connectivityType,
+                platformInfoHandler, m_cfg.QoS));
+     }
+ 
+-    OCStackResult OCPlatform_impl::getPlatformInfo(const std::string& host,
++    OCStackResult OCPlatform_impl::getPlatformInfo(OCDoHandle* handle, const std::string& host,
+                                             const std::string& platformURI,
+                                             OCConnectivityType connectivityType,
+                                             FindPlatformCallback platformInfoHandler,
+                                             QualityOfService QoS)
+     {
+         return checked_guard(m_client, &IClientWrapper::ListenForDevice,
+-                             host, platformURI, connectivityType, platformInfoHandler, QoS);
++                             handle, host, platformURI, connectivityType, platformInfoHandler, QoS);
+     }
+ 
+     OCStackResult OCPlatform_impl::getSupportedTransportsInfo(OCTpsSchemeFlags& supportedTps)
+@@ -622,6 +647,11 @@ namespace OC
+                              std::ref(presenceHandle));
+     }
+ 
++    OCStackResult OCPlatform_impl::cancelHandle(OCDoHandle handle) {
++        return checked_guard(m_client, &IClientWrapper::UnsubscribePresence,
++            std::ref(handle));
++    }
++
+ #ifdef WITH_CLOUD
+     OCStackResult OCPlatform_impl::subscribeDevicePresence(OCPresenceHandle& presenceHandle,
+                                                            const std::string& host,
+-- 
+2.29.0
+
