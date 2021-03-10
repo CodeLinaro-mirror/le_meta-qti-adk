@@ -1,0 +1,28 @@
+From f102e80a2bdbf384cddea399dea1766c1fc443b1 Mon Sep 17 00:00:00 2001
+From: Raja Ganapathi Busam <rbusam@codeaurora.org>
+Date: Wed, 10 Mar 2021 13:20:01 +0530
+Subject: [PATCH] Fix to handle the null stream before flushing
+
+Signed-off-by: Raja Ganapathi Busam <rbusam@codeaurora.org>
+---
+ ext/pulse/pulsedirectsink.c | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/ext/pulse/pulsedirectsink.c b/ext/pulse/pulsedirectsink.c
+index b9fdd76..9e18343 100644
+--- a/ext/pulse/pulsedirectsink.c
++++ b/ext/pulse/pulsedirectsink.c
+@@ -1489,6 +1489,10 @@ gst_pulsedirectsink_event (GstBaseSink * bsink, GstEvent * event)
+   switch (GST_EVENT_TYPE (event)) {
+     case GST_EVENT_FLUSH_STOP:
+       GST_DEBUG_OBJECT (psink, "Flushing stream");
++      if (!psink->stream) {
++        GST_DEBUG_OBJECT (psink, "Stream not available");
++        break;
++      }
+ 
+       pa_threaded_mainloop_lock (psink->mainloop);
+ 
+-- 
+2.7.4
+
