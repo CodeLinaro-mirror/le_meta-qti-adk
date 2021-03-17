@@ -57,6 +57,8 @@ LIC_FILES_CHKSUM = "file://LICENSE;md5=0e5cd938de1a7a53ea5adac38cc10c39 \
                     file://src/pulsecore/filter/biquad.h;beginline=1;endline=4;md5=6d46d1365206528a20137355924233c1 \
 "
 
+LITE_LINUX_DISTRO = "${@bb.utils.contains('DISTROOVERRIDES', 'qti-distro-base', '1', '0', d)}"
+
 DEPENDS = "libatomic-ops libsndfile1 libtool intltool-native"
 # optional
 DEPENDS += "udev alsa-lib glib-2.0"
@@ -154,8 +156,9 @@ do_install_append() {
 
 	install -d ${D}${systemd_system_unitdir}
 	install -m 0644 ${WORKDIR}/pulseaudio.service ${D}${systemd_system_unitdir}
-	install -m 0644 ${WORKDIR}/volatile-var-lib-pulse.service ${D}${systemd_system_unitdir}
-
+        if ${@bb.utils.contains('LITE_LINUX_DISTRO', '1', 'false', 'true', d)}; then
+	    install -m 0644 ${WORKDIR}/volatile-var-lib-pulse.service ${D}${systemd_system_unitdir}
+        fi
 	if [ ${BASEMACHINE} == "qcs40x" ] ; then
 		install -m 0644 ${WORKDIR}/system-${BASEMACHINE}.pa ${D}${sysconfdir}/pulse/system.pa
 	fi
@@ -291,7 +294,7 @@ PACKAGECONFIG_append += "bluez5"
 FILES_${PN}-server += "/var/lib/pulse"
 
 # systemd service to bind mount a writable /var/lib/pulse
-SYSTEMD_SERVICE_${PN}-server += "volatile-var-lib-pulse.service"
+SYSTEMD_SERVICE_${PN}-server += "${@bb.utils.contains('LITE_LINUX_DISTRO', '1', ' ', 'volatile-var-lib-pulse.service', d)}"
 
 do_configure_prepend() {
 	# The repo checkout does not pull tags, so we need this to avoid
