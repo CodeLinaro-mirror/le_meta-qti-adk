@@ -7,7 +7,7 @@ DEPENDS = "adk-utils adk-config adk-ipc data dsutils qmi qmi-framework libnl pul
 # version of "data" (missing header, missing libraries), likely caused by a bug
 # in the way tasks dependencies are computed by bitbake when using a prebuilt
 # package, like its dependencies are not correctly inherited/computed.
-DEPENDS += "common configdb xmllib diag time-genoff adk-messages adk-message-service quartz-host liblog bluetooth-le sdbus-c++"
+DEPENDS += "common configdb xmllib diag time-genoff adk-messages adk-message-service liblog bluetooth-le sdbus-c++"
 
 FILESEXTRAPATHS_prepend := "${THISDIR}/files:"
 FILESPATH_prepend = "${WORKSPACE}/vendor/qcom/opensource/:"
@@ -31,11 +31,6 @@ S = "${WORKDIR}/adk-managers"
 
 RDEPENDS_${PN} = "data dsutils qmi qmi-framework libnl lighttpd lighttpd-module-rewrite pulseaudio adk-mediaplayer-lib adk-messages adk-message-service bluetooth-le"
 
-# BT-daemon is added to RDEPENDS if BT control feature is enabled in Connectivity Manager
-CONNECTIVITY_MANAGER_BT_CONTROL_ENABLED ??= "ON"
-RDEPENDS_${PN} += "${@ 'btdaemon' if d.getVar('CONNECTIVITY_MANAGER_BT_CONTROL_ENABLED') == "ON" else ''}"
-
-CONNECTIVITY_MANAGER_ENABLE_ZIGBEE_CONTROL ??= "ON"
 
 BUTTON_MANAGER_CONFIG_BUTTON_DB ??= "/data/adk.button.db"
 RULES_MANAGER_CONFIG_RULES_DB   ??= "/data/adk.rules.db"
@@ -55,7 +50,15 @@ RESTART_PREVENT_EXIT_CODE ??= "78"
 # systemd restart delay
 RESTART_DELAY ??= "5"
 
-RDEPENDS_${PN} += "${@ 'quartz-host quartz-host-lib' if d.getVar('CONNECTIVITY_MANAGER_ENABLE_ZIGBEE_CONTROL') == "ON" else ''}"
+PACKAGECONFIG[connectivity_manager] = "-DWITH_CONNECTIVITY_MANAGER=ON, -DWITH_CONNECTIVITY_MANAGER=OFF,,"
+PACKAGECONFIG[bt_control] = "-DWITH_CONNECTIVITY_MANAGER_BT_CONTROL=ON, -DWITH_CONNECTIVITY_MANAGER_BT_CONTROL=OFF, btdaemon, btdaemon"
+PACKAGECONFIG[wifi_control] = "-DWITH_CONNECTIVITY_MANAGER_WIFI_CONTROL=ON, -DWITH_CONNECTIVITY_MANAGER_WIFI_CONTROL=OFF,,"
+PACKAGECONFIG[zigbee_control] = "-DWITH_CONNECTIVITY_MANAGER_ZIGBEE_CONTROL=ON, -DWITH_CONNECTIVITY_MANAGER_ZIGBEE_CONTROL=OFF, quartz-host, quartz-host quartz-host-lib"
+PACKAGECONFIG[dual_radio_support] = "-DWITH_DUAL_RADIO_SUPPORT=ON, -DWITH_DUAL_RADIO_SUPPORT=OFF,,"
+
+PACKAGECONFIG_qcs40x ="bt_control connectivity_manager dual_radio_support wifi_control zigbee_control"
+PACKAGECONFIG_sdmsteppe = "bt_control connectivity_manager wifi_control"
+PACKAGECONFIG_qrb5165 = "bt_control connectivity_manager wifi_control"
 
 EXTRA_OECMAKE = " \
                  -DCONFIG_SYSTEM_DB="/data/adk.system.db" \
@@ -72,12 +75,9 @@ EXTRA_OECMAKE = " \
                  -DCONFIG_CONNECTIVITY_ETHERNET_DB="${CONNECTIVITY_MANAGER_CONFIG_CONNECTIVITY_ETHERNET_DB}" \
                  -DCONFIG_DEVICE_DB="${CONNECTIVITY_MANAGER_CONFIG_DEVICE_DB}" \
                  -DCONFIG_LED_DB="${LED_MANAGER_CONFIG_LED_DB}" \
-                 -DWITH_CONNECTIVITY_MANAGER=ON \
                  -DWITH_DISPLAY_MANAGER=OFF \
-                 -DWITH_CONNECTIVITY_MANAGER_BT_CONTROL=${CONNECTIVITY_MANAGER_BT_CONTROL_ENABLED} \
-                 -DWITH_CONNECTIVITY_MANAGER_ZIGBEE_CONTROL=${CONNECTIVITY_MANAGER_ENABLE_ZIGBEE_CONTROL} \
                  -DWITH_TESTS=OFF \
-                 ${@bb.utils.contains('BASEMACHINE', 'qcs40x', '-DBASEMACHINE=${BASEMACHINE}', '', d)} \
+                 ${@bb.utils.contains_any('BASEMACHINE', 'qcs40x sdmsteppe qrb5165', '-DBASEMACHINE=qcs40x', '', d)} \
                 "
 TARGET_CPPFLAGS += " \
                     -I${STAGING_INCDIR}/dsutils \
@@ -100,14 +100,14 @@ do_install_append() {
            -e 's,@CONFIG_CONNECTIVITY_STATES_DB@,${CONNECTIVITY_MANAGER_CONFIG_CONNECTIVITY_STATES_DB},g'  \
            -e 's,@CONFIG_CONNECTIVITY_WIFI_DB@,${CONNECTIVITY_MANAGER_CONFIG_CONNECTIVITY_WIFI_DB},g'  ${D}${systemd_system_unitdir}/connectivity-manager.service
 
-    if [ "${CONNECTIVITY_MANAGER_BT_CONTROL_ENABLED}" == "ON" ]; then
+    if ${@bb.utils.contains('PACKAGECONFIG', 'bt_control', 'true', 'false', d)}; then
         sed -i -e 's,@CONFIG_CONNECTIVITY_BT_DB@,${CONNECTIVITY_MANAGER_CONFIG_CONNECTIVITY_BT_DB},g'  ${D}${systemd_system_unitdir}/connectivity-manager.service
     else
         # if BT is not enabled remove all lines that require it from the service file
         sed -i -e '/@CONFIG_CONNECTIVITY_BT_DB@/d' \
                -e '/btdaemon.service/d'  ${D}${systemd_system_unitdir}/connectivity-manager.service
     fi
-    if [ "${CONNECTIVITY_MANAGER_ENABLE_ZIGBEE_CONTROL}" == "ON" ]; then
+    if ${@bb.utils.contains('PACKAGECONFIG', 'zigbee_control', 'true', 'false', d)}; then
         sed -i -e 's,@CONFIG_CONNECTIVITY_ZIGBEE_DB@,${CONNECTIVITY_MANAGER_CONFIG_CONNECTIVITY_ZIGBEE_DB},g'  ${D}${systemd_system_unitdir}/connectivity-manager.service
     else
         sed -i '/@CONFIG_CONNECTIVITY_ZIGBEE_DB@/d'  ${D}${systemd_system_unitdir}/connectivity-manager.service
@@ -163,3 +163,5 @@ SYSTEMD_SERVICE_${PN} = " \
 
 # display-manager is optional on some targets.
 include ${BASEMACHINE}/${MACHINE}-display-manager.inc
+
+PACKAGE_ARCH = "${MACHINE_ARCH}"
