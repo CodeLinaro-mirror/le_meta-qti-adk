@@ -55,8 +55,9 @@ PACKAGECONFIG[bt_control] = "-DWITH_CONNECTIVITY_MANAGER_BT_CONTROL=ON, -DWITH_C
 PACKAGECONFIG[wifi_control] = "-DWITH_CONNECTIVITY_MANAGER_WIFI_CONTROL=ON, -DWITH_CONNECTIVITY_MANAGER_WIFI_CONTROL=OFF,,"
 PACKAGECONFIG[zigbee_control] = "-DWITH_CONNECTIVITY_MANAGER_ZIGBEE_CONTROL=ON, -DWITH_CONNECTIVITY_MANAGER_ZIGBEE_CONTROL=OFF, quartz-host, quartz-host quartz-host-lib"
 PACKAGECONFIG[dual_radio_support] = "-DWITH_DUAL_RADIO_SUPPORT=ON, -DWITH_DUAL_RADIO_SUPPORT=OFF,,"
+PACKAGECONFIG[controller_melod_effects] = "-DWITH_CONTROLLER_MELOD_EFFECTS=ON, -DWITH_CONTROLLER_MELOD_EFFECTS=OFF,,"
 
-PACKAGECONFIG_qcs40x ="bt_control connectivity_manager dual_radio_support wifi_control zigbee_control"
+PACKAGECONFIG_qcs40x ="bt_control connectivity_manager controller_melod_effects dual_radio_support wifi_control zigbee_control"
 PACKAGECONFIG_sdmsteppe = "bt_control connectivity_manager wifi_control"
 PACKAGECONFIG_qrb5165 = "bt_control connectivity_manager wifi_control"
 
