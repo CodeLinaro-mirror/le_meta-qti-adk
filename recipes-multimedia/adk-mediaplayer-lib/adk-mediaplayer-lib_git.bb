@@ -27,7 +27,7 @@ EXTRA_OECMAKE = " \
                  -DCONFIG_MEDIAPLAYER_DB="/data/adk.mediaplayer.db" \
                  ${@bb.utils.contains_any('BASEMACHINE', 'qcs40x sdmsteppe qrb5165', '-DBASEMACHINE=qcs40x', '', d)} \
                 "
-
+EXTRA_OECMAKE_append_nf-32 = " -DTARGET_NF=1 "
 inherit cmake pkgconfig
 
 SOLIBS = ".so"
