@@ -11,7 +11,7 @@ Type=notify
 # The below ExecStartPre operation is needed as pulseaudio is not permitted "dac_read_search" permission
 # should find a better way to deal with this maybe
 ExecStartPre=/bin/chmod 744 /var/lib/pulse
-ExecStartPre=sh /usr/bin/pa_config_update
+ExecStartPre=/bin/sh -c '/usr/bin/pa_config_update'
 EnvironmentFile=/tmp/dbus-session
 ExecStart=/usr/bin/pulseaudio --system --daemonize=no -vvvv
 Restart=on-failure
