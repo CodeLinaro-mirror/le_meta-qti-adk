@@ -57,6 +57,8 @@ LIC_FILES_CHKSUM = "file://LICENSE;md5=0e5cd938de1a7a53ea5adac38cc10c39 \
                     file://src/pulsecore/filter/biquad.h;beginline=1;endline=4;md5=6d46d1365206528a20137355924233c1 \
 "
 
+LITE_LINUX_DISTRO = "${@bb.utils.contains('DISTROOVERRIDES', 'qti-distro-base', '1', '0', d)}"
+
 DEPENDS = "libatomic-ops libsndfile1 libtool intltool-native"
 # optional
 DEPENDS += "udev alsa-lib glib-2.0"
@@ -154,9 +156,16 @@ do_install_append() {
 
 	install -d ${D}${systemd_system_unitdir}
 	install -m 0644 ${WORKDIR}/pulseaudio.service ${D}${systemd_system_unitdir}
-	install -m 0644 ${WORKDIR}/volatile-var-lib-pulse.service ${D}${systemd_system_unitdir}
-
+        if ${@bb.utils.contains('LITE_LINUX_DISTRO', '1', 'false', 'true', d)}; then
+	    install -m 0644 ${WORKDIR}/volatile-var-lib-pulse.service ${D}${systemd_system_unitdir}
+        fi
 	if [ ${BASEMACHINE} == "qcs40x" ] ; then
+		install -m 0644 ${WORKDIR}/system-${BASEMACHINE}.pa ${D}${sysconfdir}/pulse/system.pa
+	fi
+	if [ ${BASEMACHINE} == "sdmsteppe" ] ; then
+		install -m 0644 ${WORKDIR}/system-${BASEMACHINE}.pa ${D}${sysconfdir}/pulse/system.pa
+	fi
+	if [ ${BASEMACHINE} == "qrb5165" ] ; then
 		install -m 0644 ${WORKDIR}/system-${BASEMACHINE}.pa ${D}${sysconfdir}/pulse/system.pa
 	fi
 
@@ -174,7 +183,7 @@ USERADD_PACKAGES = "pulseaudio-server"
 GROUPADD_PARAM_pulseaudio-server = "-g 5020 pulse"
 USERADD_PARAM_pulseaudio-server = "--system --home /var/run/pulse \
                               --no-create-home --shell /bin/false \
-                              --groups audio,pulse,diag --gid pulse pulse"
+                              --groups audio,pulse,diag,input,plugdev --gid pulse pulse"
 
 # The console-kit module is included here explicitly so bitbake can map to the
 # RDEPENDS we define for it in this recipe, and thereby ensure that when
@@ -291,7 +300,7 @@ PACKAGECONFIG_append += "bluez5"
 FILES_${PN}-server += "/var/lib/pulse"
 
 # systemd service to bind mount a writable /var/lib/pulse
-SYSTEMD_SERVICE_${PN}-server += "volatile-var-lib-pulse.service"
+SYSTEMD_SERVICE_${PN}-server += "${@bb.utils.contains('LITE_LINUX_DISTRO', '1', ' ', 'volatile-var-lib-pulse.service', d)}"
 
 do_configure_prepend() {
 	# The repo checkout does not pull tags, so we need this to avoid
@@ -310,6 +319,30 @@ DEPENDS_append_qcs40x = "${@oe.utils.conditional('SITEINFO_BITS', '32', ' qsthw 
 EXTRA_OECONF_append_qcs40x += "${@oe.utils.conditional('SITEINFO_BITS', '32', ' --with-qsthw=${STAGING_INCDIR}/mm-audio/qsthw_api', '', d)}"
 RDEPENDS_pulseaudio-server_append_qcs40x += "${@oe.utils.conditional('SITEINFO_BITS', '32', ' pulseaudio-module-qsthw', '', d)}"
 RDEPENDS_pulseaudio-server_append_qcs40x += "${@oe.utils.conditional('SITEINFO_BITS', '32', ' pulseaudio-module-dbus-protocol', '', d)}"
+
+# Build the qahw module on sdmsteppe
+DEPENDS_append_sdmsteppe = " qahw audiohal"
+EXTRA_OECONF_append_sdmsteppe += " --with-qahw-api=${STAGING_INCDIR}/mm-audio/qahw_api/inc"
+EXTRA_OECONF_append_sdmsteppe += " --with-qahw=${STAGING_INCDIR}/mm-audio/qahw/inc"
+RDEPENDS_pulseaudio-server_append_sdmsteppe += " pulseaudio-module-qahw-card"
+
+# Build the qsthw module on sdmsteppe
+DEPENDS_append_sdmsteppe = " qsthw qsthw-api"
+EXTRA_OECONF_append_sdmsteppe += " --with-qsthw=${STAGING_INCDIR}/mm-audio/qsthw_api"
+RDEPENDS_pulseaudio-server_append_sdmsteppe += " pulseaudio-module-qsthw"
+RDEPENDS_pulseaudio-server_append_sdmsteppe += " pulseaudio-module-dbus-protocol"
+
+# Build the qahw module on qrb5165
+DEPENDS_append_qrb5165 = " qahw audiohal"
+EXTRA_OECONF_append_qrb5165 += " --with-qahw-api=${STAGING_INCDIR}/mm-audio/qahw_api/inc"
+EXTRA_OECONF_append_qrb5165 += " --with-qahw=${STAGING_INCDIR}/mm-audio/qahw/inc"
+RDEPENDS_pulseaudio-server_append_qrb5165 += " pulseaudio-module-qahw-card"
+
+# Build the qsthw module on qrb5165
+DEPENDS_append_qrb5165 = " qsthw qsthw-api"
+EXTRA_OECONF_append_qrb5165 += " --with-qsthw=${STAGING_INCDIR}/mm-audio/qsthw_api"
+RDEPENDS_pulseaudio-server_append_qrb5165 += " pulseaudio-module-qsthw"
+RDEPENDS_pulseaudio-server_append_qrb5165 += " pulseaudio-module-dbus-protocol"
 
 FILES_${PN}-module-qahw-card += "${datadir}/pulseaudio/qahw"
 

@@ -32,6 +32,7 @@ SRC_URI_append = " \
   file://0001-Support-for-DSD-to-fill-the-format-info-for-caps-neg.patch \
   file://0001-Avoiding-the-GST-task-deadlock-during-paused-to-read.patch \
   file://0001-adding-ttp-offset-handling-to-pulsedirectsink.patch \
+  file://0001-Fix-to-handle-the-null-stream-before-flushing.patch \
 "
 
 SRC_URI[pulsesink-null-caps.md5] = "9db41a6c98cb66a040bcbc5400beb94e"
