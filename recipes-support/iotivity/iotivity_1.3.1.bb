@@ -19,6 +19,7 @@ SRC_URI += "\
   file://03_async_rx_thread.patch\
   file://04_mcast_membership_drop.patch\
   file://05-expose_handle.patch\
+  file://06-Remove-what-looks-like-OIC-compatibility-code.patch\
 "
 
 
