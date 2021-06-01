@@ -2,8 +2,8 @@
 
 [Unit]
 Description=PulseAudio Sound Service
-Requires=volatile-var-lib-pulse.service dbus-launch.service
-After=volatile-var-lib-pulse.service dbus-launch.service
+Requires=volatile-var-lib-pulse.service dbus-launch.service init_audio.service
+After=volatile-var-lib-pulse.service dbus-launch.service init_audio.service
 
 [Service]
 # Note that notify will only work if --daemonize=no
