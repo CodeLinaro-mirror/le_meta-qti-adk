@@ -1,0 +1,138 @@
+From 886ec06b73ad26b9078ca61cc5f37ea1cf91a37c Mon Sep 17 00:00:00 2001
+From: Jehan Bing <jbing@codeaurora.org>
+Date: Mon, 3 May 2021 10:07:03 -0700
+Subject: [PATCH] Remove what looks like OIC compatibility code
+
+This is a quick fix for a memory leak found during testing.
+
+Signed-off-by: Jehan Bing <jbing@codeaurora.org>
+---
+ resource/csdk/stack/src/ocstack.c | 105 ++----------------------------
+ 1 file changed, 4 insertions(+), 101 deletions(-)
+
+diff --git a/resource/csdk/stack/src/ocstack.c b/resource/csdk/stack/src/ocstack.c
+index 2edd1b6c3..9400a8325 100644
+--- a/resource/csdk/stack/src/ocstack.c
++++ b/resource/csdk/stack/src/ocstack.c
+@@ -1,4 +1,6 @@
+ //******************************************************************
++// Copyright (c) 2021 The Linux Foundation. All rights reserved.
++// Not a contribution.
+ //
+ // Copyright 2014 Intel Mobile Communications GmbH All Rights Reserved.
+ //
+@@ -1575,109 +1577,10 @@ void OC_CALL OCHandleResponse(const CAEndpoint_t* endPoint, const CAResponseInfo
+             if (CA_NOT_ACCEPTABLE == responseInfo->result &&
+                 CA_FORMAT_UNDEFINED == responseInfo->info.payloadFormat)
+             {
+-                CARequestInfo_t requestInfo = { .method = CA_GET };
+-
+-                switch (cbNode->method)
+-                {
+-                    case OC_REST_GET:
+-                    case OC_REST_OBSERVE:
+-                    case OC_REST_OBSERVE_ALL:
+-                        requestInfo.method = CA_GET;
+-                        break;
+-                    case OC_REST_PUT:
+-                        requestInfo.method = CA_PUT;
+-                        break;
+-                    case OC_REST_POST:
+-                        requestInfo.method = CA_POST;
+-                        break;
+-                    case OC_REST_DELETE:
+-                        requestInfo.method = CA_DELETE;
+-                        break;
+-                    case OC_REST_DISCOVER:
+-#ifdef WITH_PRESENCE
+-                    case OC_REST_PRESENCE:
+-#endif
+-                        // OC_REST_DISCOVER: CA_DISCOVER will become GET
+-                        // OC_REST_PRESENCE: Since "presence" is a stack layer only implementation.
+-                        //                   replacing method type with GET.
+-                        requestInfo.method = CA_GET;
+-                        break;
+-                    default:
+-                        goto proceed;
+-                }
+-
+-                CAInfo_t requestData = {.type = cbNode->type};
+-                requestData.tokenLength = cbNode->tokenLength;
+-                requestData.token = (CAToken_t) OICMalloc(requestData.tokenLength);
+-                if (!requestData.token)
+-                {
+-                    OIC_LOG(ERROR, TAG, "Out of memory");
+-                    goto proceed;
+-                }
+-                memcpy(requestData.token, cbNode->token, requestData.tokenLength);
+-
+-                if (!cbNode->options || !cbNode->numOptions)
+-                {
+-                    OIC_LOG (INFO, TAG, "No options present in cbNode");
+-                    requestData.options = NULL;
+-                    requestData.numOptions = 0;
+-                }
+-                else
+-                {
+-                    requestData.options = (CAHeaderOption_t *) OICCalloc(cbNode->numOptions,
+-                            sizeof(CAHeaderOption_t));
+-                    if (!requestData.options)
+-                    {
+-                        OIC_LOG(ERROR, TAG, "Out of memory");
+-                        OICFree(requestData.token);
+-                        goto proceed;
+-                    }
+-                    memcpy(requestData.options, cbNode->options,
+-                            sizeof(CAHeaderOption_t) * cbNode->numOptions);
+-
+-                    requestData.numOptions = cbNode->numOptions;
+-                }
+-                if (!cbNode->payload || !cbNode->payloadSize)
+-                {
+-                    OIC_LOG (INFO, TAG, "No payload present in cbNode");
+-                    requestData.payload = NULL;
+-                    requestData.payloadSize = 0;
+-                }
+-                else
+-                {
+-                    requestData.payload = (CAPayload_t) OICCalloc(1, cbNode->payloadSize);
+-                    if (!requestData.payload)
+-                    {
+-                        OIC_LOG(ERROR, TAG, "out of memory");
+-                        OICFree(requestData.token);
+-                        OICFree(requestData.options);
+-                        goto proceed;
+-                    }
+-                    memcpy(requestData.payload, cbNode->payload, cbNode->payloadSize);
+-                    requestData.payloadSize = cbNode->payloadSize;
+-                }
+-                requestData.payloadFormat = CA_FORMAT_APPLICATION_CBOR;
+-                requestData.acceptFormat = CA_FORMAT_APPLICATION_CBOR; //?
+-                requestData.resourceUri = OICStrdup(cbNode->requestUri);
+-
+-                requestInfo.info = requestData;
+-
+-                // send request
+-                OCStackResult result = OCSendRequest(endPoint, &requestInfo);
+-                if (OC_STACK_OK == result)
+-                {
+-                    return;
+-                }
+-                else
+-                {
+-                    OIC_LOG(ERROR, TAG, "Re-send request failed");
+-                    OICFree(requestData.token);
+-                    OICFree(requestData.options);
+-                    OICFree(requestData.payload);
+-                }
++                // Getting memory leak, removing for now (it's not clear that
++                // this is a valid usecase anyway
+             }
+ 
+-        proceed:;
+             OCClientResponse *response = (OCClientResponse *) OICCalloc(1, sizeof(*response));
+             if (!response)
+             {
+-- 
+2.31.1
+
