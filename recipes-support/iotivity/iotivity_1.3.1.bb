@@ -8,9 +8,9 @@ SECTION = "libs"
 LICENSE = "Apache-2.0"
 LIC_FILES_CHKSUM = "file://LICENSE.md;md5=22bf216f3077c279aed7b36b1fa9e6d1"
 
-branch_iotivity ?= "1.3-rel"
+branch_iotivity ?= "iotivity/1.3-rel"
 SRCREV ?= "633dc231b8d9967520627528a92506efca7cebcd"
-url_iotivity ?= "git://github.com/iotivity/iotivity.git;destsuffix=${S};branch=${branch_iotivity};protocol=http"
+url_iotivity ?= "git://source.codeaurora.org/quic/le/Iotivity.git;destsuffix=${S};branch=${branch_iotivity};protocol=https"
 SRC_URI += "\
   ${url_iotivity}\
   file://01_build_config.patch\
@@ -19,6 +19,7 @@ SRC_URI += "\
   file://03_async_rx_thread.patch\
   file://04_mcast_membership_drop.patch\
   file://05-expose_handle.patch\
+  file://06-Remove-what-looks-like-OIC-compatibility-code.patch\
 "
 
 
