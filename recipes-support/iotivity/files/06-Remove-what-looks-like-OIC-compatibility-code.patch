@@ -1,4 +1,4 @@
-From 886ec06b73ad26b9078ca61cc5f37ea1cf91a37c Mon Sep 17 00:00:00 2001
+From 6fba6aabbe18270816b5b9be4d95b31744f6d43c Mon Sep 17 00:00:00 2001
 From: Jehan Bing <jbing@codeaurora.org>
 Date: Mon, 3 May 2021 10:07:03 -0700
 Subject: [PATCH] Remove what looks like OIC compatibility code
@@ -7,21 +7,14 @@ This is a quick fix for a memory leak found during testing.
 
 Signed-off-by: Jehan Bing <jbing@codeaurora.org>
 ---
- resource/csdk/stack/src/ocstack.c | 105 ++----------------------------
- 1 file changed, 4 insertions(+), 101 deletions(-)
+ resource/csdk/stack/src/ocstack.c | 103 +-----------------------------
+ 1 file changed, 2 insertions(+), 101 deletions(-)
 
 diff --git a/resource/csdk/stack/src/ocstack.c b/resource/csdk/stack/src/ocstack.c
-index 2edd1b6c3..9400a8325 100644
+index 3c9156474..d52729704 100644
 --- a/resource/csdk/stack/src/ocstack.c
 +++ b/resource/csdk/stack/src/ocstack.c
-@@ -1,4 +1,6 @@
- //******************************************************************
-+// Copyright (c) 2021 The Linux Foundation. All rights reserved.
-+// Not a contribution.
- //
- // Copyright 2014 Intel Mobile Communications GmbH All Rights Reserved.
- //
-@@ -1575,109 +1577,10 @@ void OC_CALL OCHandleResponse(const CAEndpoint_t* endPoint, const CAResponseInfo
+@@ -1577,109 +1577,10 @@ void OC_CALL OCHandleResponse(const CAEndpoint_t* endPoint, const CAResponseInfo
              if (CA_NOT_ACCEPTABLE == responseInfo->result &&
                  CA_FORMAT_UNDEFINED == responseInfo->info.payloadFormat)
              {
