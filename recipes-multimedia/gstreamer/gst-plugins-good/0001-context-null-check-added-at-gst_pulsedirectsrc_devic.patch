@@ -1,0 +1,39 @@
+From 87bf8ae01e4d215324919dce99b5ccf5d055c9a5 Mon Sep 17 00:00:00 2001
+From: Raja Ganapathi Busam <rbusam@codeaurora.org>
+Date: Thu, 13 May 2021 14:07:09 +0530
+Subject: [PATCH] context null check added at
+ gst_pulsedirectsrc_device_description
+
+Signed-off-by: Raja Ganapathi Busam <rbusam@codeaurora.org>
+---
+ ext/pulse/pulsedirectsrc.c | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/ext/pulse/pulsedirectsrc.c b/ext/pulse/pulsedirectsrc.c
+index 1863c00..9873ce9 100644
+--- a/ext/pulse/pulsedirectsrc.c
++++ b/ext/pulse/pulsedirectsrc.c
+@@ -673,6 +673,11 @@ gst_pulsedirectsrc_device_description (GstPulseDirectSrc * psrc)
+ 
+   pa_threaded_mainloop_lock (psrc->mainloop);
+ 
++  if (!psrc->context) {
++    t = NULL;
++    goto no_ctx;
++  }
++
+   if (!(o = pa_context_get_source_info_by_name (psrc->context,
+               psrc->device, gst_pulsedirectsrc_source_info_cb, psrc))) {
+ 
+@@ -696,6 +701,8 @@ unlock:
+ 
+   t = g_strdup (psrc->device_description);
+ 
++no_ctx:
++
+   pa_threaded_mainloop_unlock (psrc->mainloop);
+ 
+   return t;
+-- 
+2.7.4
+

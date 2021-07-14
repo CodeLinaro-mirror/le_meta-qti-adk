@@ -33,6 +33,8 @@ SRC_URI_append = " \
   file://0001-Avoiding-the-GST-task-deadlock-during-paused-to-read.patch \
   file://0001-adding-ttp-offset-handling-to-pulsedirectsink.patch \
   file://0001-Fix-to-handle-the-null-stream-before-flushing.patch \
+  file://0001-context-null-check-added-at-gst_pulsedirectsrc_devic.patch \
+  file://0001-pulsedirectsink-unref-the-split-buff-in-render.patch \
 "
 
 SRC_URI[pulsesink-null-caps.md5] = "9db41a6c98cb66a040bcbc5400beb94e"

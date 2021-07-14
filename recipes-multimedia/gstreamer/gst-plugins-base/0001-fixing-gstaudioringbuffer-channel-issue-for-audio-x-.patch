@@ -1,0 +1,25 @@
+From e27174ddaef121a029c1bf25d06828a8b3284eae Mon Sep 17 00:00:00 2001
+From: Raja Ganapathi Busam <rbusam@codeaurora.org>
+Date: Thu, 3 Jun 2021 18:38:29 +0530
+Subject: [PATCH] fixing gstaudioringbuffer channel issue for audio/x-iec61937
+
+Signed-off-by: Raja Ganapathi Busam <rbusam@codeaurora.org>
+---
+ gst-libs/gst/audio/gstaudioringbuffer.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/gst-libs/gst/audio/gstaudioringbuffer.c b/gst-libs/gst/audio/gstaudioringbuffer.c
+index 89a44b4..d491506 100644
+--- a/gst-libs/gst/audio/gstaudioringbuffer.c
++++ b/gst-libs/gst/audio/gstaudioringbuffer.c
+@@ -335,6 +335,7 @@ gst_audio_ring_buffer_parse_caps (GstAudioRingBufferSpec * spec, GstCaps * caps)
+     spec->type = GST_AUDIO_RING_BUFFER_FORMAT_TYPE_WMA;
+   } else if (g_str_equal (mimetype, "audio/x-iec61937")) {
+     const gchar *payload_type;
++    gst_structure_get_int (structure, "channels", &info.channels);
+ 
+     if (!(gst_structure_get_int (structure, "rate", &info.rate)))
+       goto parse_error;
+-- 
+2.7.4
+
