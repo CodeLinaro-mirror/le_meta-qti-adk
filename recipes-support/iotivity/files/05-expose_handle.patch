@@ -1,4 +1,4 @@
-From b8242b8c6acffa1aa234386c55d6aa62fc38fd6d Mon Sep 17 00:00:00 2001
+From e61e5961ca2a5897cae2386aa2304627c41cff5c Mon Sep 17 00:00:00 2001
 From: Jehan Bing <jbing@codeaurora.org>
 Date: Thu, 25 Feb 2021 10:08:48 -0800
 Subject: [PATCH] Add/update API to expose a cancellation handle
@@ -9,19 +9,205 @@ depending on how they are used.
 
 Expose the handle that get created for those API so the caller can
 explicitly free those contexts.
----
- resource/include/IClientWrapper.h         |  8 +++-
- resource/include/InProcClientWrapper.h    |  8 +++-
- resource/include/OCPlatform.h             | 17 ++++++--
- resource/include/OCPlatform_impl.h        | 20 ++++++++--
- resource/include/OutOfProcClientWrapper.h | 12 ++++--
- resource/src/InProcClientWrapper.cpp      | 22 ++++++++++-
- resource/src/OCPlatform.cpp               | 42 +++++++++++++++++---
- resource/src/OCPlatform_impl.cpp          | 48 ++++++++++++++++++-----
- 8 files changed, 146 insertions(+), 31 deletions(-)
 
+Notes:
+- There is some race condition between the app freeing the contexts and
+the IoTivity threads accessing them. So instead of freeing directly,
+set the TTL to <now> so that the next time they are checked
+by the IoTivity threads, they will be seen as "expired" and freed.
+- GetClientCB was using an unsafe API. It was deleteing a clientCB,
+then trying to read the "next" field from that client (use-after-free).
+So switched to an API that is safe for that usage.
+---
+ .../csdk/stack/include/internal/occlientcb.h  |  4 ++
+ resource/csdk/stack/include/ocstack.h         |  4 ++
+ resource/csdk/stack/src/occlientcb.c          | 24 ++++++++--
+ resource/csdk/stack/src/ocstack.c             | 44 +++++++++++++++--
+ resource/include/IClientWrapper.h             |  8 +++-
+ resource/include/InProcClientWrapper.h        |  8 +++-
+ resource/include/OCPlatform.h                 | 17 +++++--
+ resource/include/OCPlatform_impl.h            | 20 ++++++--
+ resource/include/OutOfProcClientWrapper.h     | 12 +++--
+ resource/src/InProcClientWrapper.cpp          | 22 ++++++++-
+ resource/src/OCPlatform.cpp                   | 42 +++++++++++++---
+ resource/src/OCPlatform_impl.cpp              | 48 +++++++++++++++----
+ 12 files changed, 216 insertions(+), 37 deletions(-)
+
+diff --git a/resource/csdk/stack/include/internal/occlientcb.h b/resource/csdk/stack/include/internal/occlientcb.h
+index 99b00f243..a456fb330 100644
+--- a/resource/csdk/stack/include/internal/occlientcb.h
++++ b/resource/csdk/stack/include/internal/occlientcb.h
+@@ -1,4 +1,6 @@
+ //*******************************************************************
++// Copyright (c) 2021 The Linux Foundation. All rights reserved.
++// Not a contribution.
+ //
+ // Copyright 2014 Intel Mobile Communications GmbH All Rights Reserved.
+ //
+@@ -194,6 +196,8 @@ void DeleteClientCB(ClientCB *cbNode);
+ ClientCB* GetClientCB(const CAToken_t token, uint8_t tokenLength,
+                       OCDoHandle handle, const char * requestUri);
+ 
++ClientCB *GetClientCBSimple(OCDoHandle handle);
++
+ #ifdef WITH_PRESENCE
+ /**
+  * Inserts a new resource type filter into this cb node.
+diff --git a/resource/csdk/stack/include/ocstack.h b/resource/csdk/stack/include/ocstack.h
+index 36635c1af..bfbf517ca 100644
+--- a/resource/csdk/stack/include/ocstack.h
++++ b/resource/csdk/stack/include/ocstack.h
+@@ -1,4 +1,6 @@
+ //******************************************************************
++// Copyright (c) 2021 The Linux Foundation. All rights reserved.
++// Not a contribution.
+ //
+ // Copyright 2014 Intel Mobile Communications GmbH All Rights Reserved.
+ //
+@@ -241,6 +243,8 @@ OCStackResult OC_CALL OCCancel(OCDoHandle handle,
+                        OCHeaderOption * options,
+                        uint8_t numOptions);
+ 
++OCStackResult OC_CALL OCCancelDiscovery(OCDoHandle handle);
++
+ /**
+  * Register Persistent storage callback.
+  * @param   persistentStorageHandler  Pointers to open, read, write, close & unlink handlers.
+diff --git a/resource/csdk/stack/src/occlientcb.c b/resource/csdk/stack/src/occlientcb.c
+index af43b3de1..c1a3c84b0 100644
+--- a/resource/csdk/stack/src/occlientcb.c
++++ b/resource/csdk/stack/src/occlientcb.c
+@@ -1,4 +1,6 @@
+ //******************************************************************
++// Copyright (c) 2021 The Linux Foundation. All rights reserved.
++// Not a contribution.
+ //
+ // Copyright 2014 Intel Mobile Communications GmbH All Rights Reserved.
+ //
+@@ -292,12 +294,13 @@ ClientCB* GetClientCB(const CAToken_t token, uint8_t tokenLength,
+                       OCDoHandle handle, const char * requestUri)
+ {
+     ClientCB* out = NULL;
++    ClientCB *tmp = NULL;
+ 
+     if (token && tokenLength <= CA_MAX_TOKEN_LEN && tokenLength > 0)
+     {
+         OIC_LOG (INFO, TAG,  "Looking for token");
+         OIC_LOG_BUFFER(INFO, TAG, (const uint8_t *)token, tokenLength);
+-        LL_FOREACH(cbList, out)
++        LL_FOREACH_SAFE(cbList, out, tmp)
+         {
+             /* de-annotate below line if want to see all token in cbList */
+             //OIC_LOG_BUFFER(INFO, TAG, (const uint8_t *)out->token, tokenLength);
+@@ -312,7 +315,7 @@ ClientCB* GetClientCB(const CAToken_t token, uint8_t tokenLength,
+     else if (handle)
+     {
+         OIC_LOG (INFO, TAG,  "Looking for handle");
+-        LL_FOREACH(cbList, out)
++        LL_FOREACH_SAFE(cbList, out, tmp)
+         {
+             if (out->handle == handle)
+             {
+@@ -325,7 +328,7 @@ ClientCB* GetClientCB(const CAToken_t token, uint8_t tokenLength,
+     else if (requestUri)
+     {
+         OIC_LOG_V(INFO, TAG, "Looking for uri %s", requestUri);
+-        LL_FOREACH(cbList, out)
++        LL_FOREACH_SAFE(cbList, out, tmp)
+         {
+             /* de-annotate below line if want to see all uri in cbList */
+             //OIC_LOG_V(INFO, TAG, "%s", out->requestUri);
+@@ -341,6 +344,21 @@ ClientCB* GetClientCB(const CAToken_t token, uint8_t tokenLength,
+     return NULL;
+ }
+ 
++ClientCB *GetClientCBSimple(OCDoHandle handle) {
++    ClientCB *out = NULL;
++    if (handle) {
++        OIC_LOG(INFO, TAG, "Looking for handle");
++        LL_FOREACH(cbList, out) {
++            if (out->handle == handle) {
++                OIC_LOG(INFO, TAG, "Found in callback list");
++                return out;
++            }
++        }
++    }
++    OIC_LOG(INFO, TAG, "Callback Not found !!");
++    return NULL;
++}
++
+ #ifdef WITH_PRESENCE
+ OCStackResult InsertResourceTypeFilter(ClientCB * cbNode, char * resourceTypeName)
+ {
+diff --git a/resource/csdk/stack/src/ocstack.c b/resource/csdk/stack/src/ocstack.c
+index 2edd1b6c3..3c9156474 100644
+--- a/resource/csdk/stack/src/ocstack.c
++++ b/resource/csdk/stack/src/ocstack.c
+@@ -1,4 +1,6 @@
+ //******************************************************************
++// Copyright (c) 2021 The Linux Foundation. All rights reserved.
++// Not a contribution.
+ //
+ // Copyright 2014 Intel Mobile Communications GmbH All Rights Reserved.
+ //
+@@ -1994,9 +1996,18 @@ void OC_CALL OCHandleResponse(const CAEndpoint_t* endPoint, const CAResponseInfo
+                 }
+                 else
+                 {
+-                    // To keep discovery callbacks active.
+-                    cbNode->TTL = GetTicks(MAX_CB_TIMEOUT_SECONDS *
+-                                            MILLISECONDS_PER_SECOND);
++                    coap_tick_t now;
++                    coap_ticks(&now);
++                    if ((cbNode->TTL != 0) && (cbNode->TTL < now))
++                    {
++                        FindAndDeleteClientCB(cbNode);
++                    }
++                    else
++                    {
++                        // To keep discovery callbacks active.
++                        cbNode->TTL = GetTicks(MAX_CB_TIMEOUT_SECONDS *
++                                                MILLISECONDS_PER_SECOND);
++                    }
+                 }
+             }
+ 
+@@ -3836,6 +3847,33 @@ OCStackResult OC_CALL OCCancel(OCDoHandle handle, OCQualityOfService qos, OCHead
+     return ret;
+ }
+ 
++OCStackResult OC_CALL OCCancelDiscovery(OCDoHandle handle) {
++    if(!handle)
++    {
++        return OC_STACK_INVALID_PARAM;
++    }
++
++    ClientCB *clientCB = GetClientCBSimple(handle);
++    if (!clientCB)
++    {
++        OIC_LOG(INFO, TAG, "Callback not found. Called OCCancelDiscovery on same resource twice?");
++        return OC_STACK_OK;
++    }
++
++    if (clientCB->method != OC_REST_DISCOVER)
++    {
++        OIC_LOG(ERROR, TAG, "Not a discovery handle");
++        return OC_STACK_ERROR;
++    }
++
++    // Set the TTL to <now>, so the next time the TTL is checked, the clientCB
++    // will be considered expired and delete
++    coap_tick_t now;
++    coap_ticks(&now);
++    clientCB->TTL = now;
++    return OC_STACK_OK;
++}
++
+ /**
+  * @brief   Register Persistent storage callback.
+  * @param   persistentStorageHandler [IN] Pointers to open, read, write, close & unlink handlers.
 diff --git a/resource/include/IClientWrapper.h b/resource/include/IClientWrapper.h
-index 13245b578..59fa38d32 100644
+index 13245b578..a215b4043 100644
 --- a/resource/include/IClientWrapper.h
 +++ b/resource/include/IClientWrapper.h
 @@ -1,4 +1,6 @@
@@ -53,13 +239,13 @@ index 13245b578..59fa38d32 100644
  
          virtual OCStackResult UnsubscribePresence(OCDoHandle handle) =0;
  
-+        virtual OCStackResult CancelHandle(OCDoHandle handle) = 0;
++        virtual OCStackResult CancelDiscovery(OCDoHandle handle) = 0;
 +
  #ifdef WITH_CLOUD
          virtual OCStackResult SubscribeDevicePresence(OCDoHandle* handle,
                                                        const std::string& host,
 diff --git a/resource/include/InProcClientWrapper.h b/resource/include/InProcClientWrapper.h
-index 51acc62eb..fe3fa5eff 100644
+index 51acc62eb..e7827e7bb 100644
 --- a/resource/include/InProcClientWrapper.h
 +++ b/resource/include/InProcClientWrapper.h
 @@ -1,4 +1,6 @@
@@ -91,13 +277,13 @@ index 51acc62eb..fe3fa5eff 100644
  
          virtual OCStackResult UnsubscribePresence(OCDoHandle handle);
  
-+        virtual OCStackResult CancelHandle(OCDoHandle handle);
++        virtual OCStackResult CancelDiscovery(OCDoHandle handle);
 +
  #ifdef WITH_CLOUD
          virtual OCStackResult SubscribeDevicePresence(OCDoHandle* handle,
                                                        const std::string& host,
 diff --git a/resource/include/OCPlatform.h b/resource/include/OCPlatform.h
-index e0bec2ff4..ca5716b8f 100644
+index e0bec2ff4..32be1fdfa 100644
 --- a/resource/include/OCPlatform.h
 +++ b/resource/include/OCPlatform.h
 @@ -1,4 +1,6 @@
@@ -166,13 +352,13 @@ index e0bec2ff4..ca5716b8f 100644
           */
          OCStackResult unsubscribePresence(OCPresenceHandle presenceHandle);
  
-+        OCStackResult cancelHandle(OCDoHandle handle);
++        OCStackResult cancelDiscovery(OCDoHandle handle);
 +
  #ifdef WITH_CLOUD
          /**
           * Subscribes to a server's device presence change events.
 diff --git a/resource/include/OCPlatform_impl.h b/resource/include/OCPlatform_impl.h
-index 9ec48c414..2680f3ccc 100644
+index 9ec48c414..2c861df6e 100644
 --- a/resource/include/OCPlatform_impl.h
 +++ b/resource/include/OCPlatform_impl.h
 @@ -1,4 +1,6 @@
@@ -231,13 +417,13 @@ index 9ec48c414..2680f3ccc 100644
                          SubscribeCallback presenceHandler);
          OCStackResult unsubscribePresence(OCPresenceHandle presenceHandle);
  
-+        OCStackResult cancelHandle(OCDoHandle handle);
++        OCStackResult cancelDiscovery(OCDoHandle handle);
 +
  #ifdef WITH_CLOUD
          OCStackResult subscribeDevicePresence(OCPresenceHandle& presenceHandle,
                                                const std::string& host,
 diff --git a/resource/include/OutOfProcClientWrapper.h b/resource/include/OutOfProcClientWrapper.h
-index 74d9b67d5..dcf41396a 100644
+index 74d9b67d5..388746d2c 100644
 --- a/resource/include/OutOfProcClientWrapper.h
 +++ b/resource/include/OutOfProcClientWrapper.h
 @@ -1,4 +1,6 @@
@@ -278,14 +464,14 @@ index 74d9b67d5..dcf41396a 100644
          virtual OCStackResult UnsubscribePresence(OCDoHandle /*handle*/)
              {return OC_STACK_NOTIMPL;}
 +
-+        virtual OCStackResult CancelHandle(OCDoHandle /*handle*/)
++        virtual OCStackResult CancelDiscovery(OCDoHandle /*handle*/)
 +            {return OC_STACK_NOTIMPL;}
 +
  #ifdef WITH_CLOUD
          virtual OCStackResult SubscribeDevicePresence(
              OCDoHandle* /*handle*/,
 diff --git a/resource/src/InProcClientWrapper.cpp b/resource/src/InProcClientWrapper.cpp
-index 2b1da748b..f317a6238 100644
+index 2b1da748b..4c9a424e2 100644
 --- a/resource/src/InProcClientWrapper.cpp
 +++ b/resource/src/InProcClientWrapper.cpp
 @@ -1,4 +1,6 @@
@@ -333,13 +519,13 @@ index 2b1da748b..f317a6238 100644
          return result;
      }
  
-+    OCStackResult InProcClientWrapper::CancelHandle(OCDoHandle handle) {
++    OCStackResult InProcClientWrapper::CancelDiscovery(OCDoHandle handle) {
 +        OCStackResult result;
 +        auto cLock = m_csdkLock.lock();
 +
 +        if (cLock) {
 +            std::lock_guard<std::recursive_mutex> lock(*cLock);
-+            result = OCCancel(handle, OC_LOW_QOS, NULL, 0);
++            result = OCCancelDiscovery(handle);
 +        } else {
 +            result = OC_STACK_ERROR;
 +        }
@@ -351,7 +537,7 @@ index 2b1da748b..f317a6238 100644
      OCStackResult InProcClientWrapper::SubscribeDevicePresence(OCDoHandle* handle,
                                                                 const std::string& host,
 diff --git a/resource/src/OCPlatform.cpp b/resource/src/OCPlatform.cpp
-index bce9e7987..89b9fabf4 100644
+index bce9e7987..183c330d2 100644
 --- a/resource/src/OCPlatform.cpp
 +++ b/resource/src/OCPlatform.cpp
 @@ -1,4 +1,6 @@
@@ -440,15 +626,15 @@ index bce9e7987..89b9fabf4 100644
              return OCPlatform_impl::Instance().unsubscribePresence(presenceHandle);
          }
  
-+        OCStackResult cancelHandle(OCDoHandle handle) {
-+            return OCPlatform_impl::Instance().cancelHandle(handle);
++        OCStackResult cancelDiscovery(OCDoHandle handle) {
++            return OCPlatform_impl::Instance().cancelDiscovery(handle);
 +        }
 +
  #ifdef WITH_CLOUD
          OCStackResult subscribeDevicePresence(OCPresenceHandle& presenceHandle,
                                                const std::string& host,
 diff --git a/resource/src/OCPlatform_impl.cpp b/resource/src/OCPlatform_impl.cpp
-index 93ccecdef..66ed0a4f0 100644
+index 93ccecdef..048f42006 100644
 --- a/resource/src/OCPlatform_impl.cpp
 +++ b/resource/src/OCPlatform_impl.cpp
 @@ -1,4 +1,6 @@
@@ -550,8 +736,8 @@ index 93ccecdef..66ed0a4f0 100644
                               std::ref(presenceHandle));
      }
  
-+    OCStackResult OCPlatform_impl::cancelHandle(OCDoHandle handle) {
-+        return checked_guard(m_client, &IClientWrapper::UnsubscribePresence,
++    OCStackResult OCPlatform_impl::cancelDiscovery(OCDoHandle handle) {
++        return checked_guard(m_client, &IClientWrapper::CancelDiscovery,
 +            std::ref(handle));
 +    }
 +
@@ -559,5 +745,5 @@ index 93ccecdef..66ed0a4f0 100644
      OCStackResult OCPlatform_impl::subscribeDevicePresence(OCPresenceHandle& presenceHandle,
                                                             const std::string& host,
 -- 
-2.29.0
+2.31.1
 

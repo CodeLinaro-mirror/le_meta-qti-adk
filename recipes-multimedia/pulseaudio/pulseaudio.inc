@@ -57,8 +57,6 @@ LIC_FILES_CHKSUM = "file://LICENSE;md5=0e5cd938de1a7a53ea5adac38cc10c39 \
                     file://src/pulsecore/filter/biquad.h;beginline=1;endline=4;md5=6d46d1365206528a20137355924233c1 \
 "
 
-LITE_LINUX_DISTRO = "${@bb.utils.contains('DISTROOVERRIDES', 'qti-distro-base', '1', '0', d)}"
-
 DEPENDS = "libatomic-ops libsndfile1 libtool intltool-native"
 # optional
 DEPENDS += "udev alsa-lib glib-2.0"
@@ -155,19 +153,11 @@ do_install_append() {
 	install -d ${D}/var/lib/pulse
 
 	install -d ${D}${systemd_system_unitdir}
-	install -m 0644 ${WORKDIR}/pulseaudio.service ${D}${systemd_system_unitdir}
-        if ${@bb.utils.contains('LITE_LINUX_DISTRO', '1', 'false', 'true', d)}; then
-	    install -m 0644 ${WORKDIR}/volatile-var-lib-pulse.service ${D}${systemd_system_unitdir}
-        fi
+
 	if [ ${BASEMACHINE} == "qcs40x" ] ; then
-		install -m 0644 ${WORKDIR}/system-${BASEMACHINE}.pa ${D}${sysconfdir}/pulse/system.pa
+                install -m 0644 ${WORKDIR}/volatile-var-lib-pulse.service ${D}${systemd_system_unitdir}
 	fi
-	if [ ${BASEMACHINE} == "sdmsteppe" ] ; then
-		install -m 0644 ${WORKDIR}/system-${BASEMACHINE}.pa ${D}${sysconfdir}/pulse/system.pa
-	fi
-	if [ ${BASEMACHINE} == "qrb5165" ] ; then
-		install -m 0644 ${WORKDIR}/system-${BASEMACHINE}.pa ${D}${sysconfdir}/pulse/system.pa
-	fi
+        install -m 0644 ${WORKDIR}/system-${BASEMACHINE}.pa ${D}${sysconfdir}/pulse/system.pa
 
 	for i in $(find ${S}/src/pulsecore/ -type d -printf "pulsecore/%P\n"); do
 		[ -n "$(ls ${S}/src/${i}/*.h 2>/dev/null)" ] || continue
@@ -294,13 +284,13 @@ RDEPENDS_pulseaudio-server += "\
 EXTRA_OECONF += "--disable-gsettings"
 
 # Explicitly add Bluetooth support coming in from bt-daemon
-PACKAGECONFIG_append_qcs40x += "bluez5"
+PACKAGECONFIG_append += "bluez5"
 
 # Explicitly create this directory for the volatile bind mount to work
 FILES_${PN}-server += "/var/lib/pulse"
 
 # systemd service to bind mount a writable /var/lib/pulse
-SYSTEMD_SERVICE_${PN}-server += "${@bb.utils.contains('LITE_LINUX_DISTRO', '1', ' ', 'volatile-var-lib-pulse.service', d)}"
+SYSTEMD_SERVICE_${PN}-server_append_qcs40x += " volatile-var-lib-pulse.service"
 
 do_configure_prepend() {
 	# The repo checkout does not pull tags, so we need this to avoid
