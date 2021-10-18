@@ -298,17 +298,18 @@ do_configure_prepend() {
 	export GIT_DESCRIBE_FOR_BUILD="${PV}"
 }
 
-# Build the qahw module on qcs40x when 32-bit
-DEPENDS_append_qcs40x = "${@oe.utils.conditional('SITEINFO_BITS', '32', ' qahw audiohal', '', d)}"
-EXTRA_OECONF_append_qcs40x += "${@oe.utils.conditional('SITEINFO_BITS', '32', ' --with-qahw-api=${STAGING_INCDIR}/mm-audio/qahw_api/inc', '', d)}"
-EXTRA_OECONF_append_qcs40x += "${@oe.utils.conditional('SITEINFO_BITS', '32', ' --with-qahw=${STAGING_INCDIR}/mm-audio/qahw/inc', '', d)}"
-RDEPENDS_pulseaudio-server_append_qcs40x += "${@oe.utils.conditional('SITEINFO_BITS', '32', ' pulseaudio-module-qahw-card', '', d)}"
 
-# Build the qsthw module on qcs40x when 32-bit
-DEPENDS_append_qcs40x = "${@oe.utils.conditional('SITEINFO_BITS', '32', ' qsthw qsthw-api', '', d)}"
-EXTRA_OECONF_append_qcs40x += "${@oe.utils.conditional('SITEINFO_BITS', '32', ' --with-qsthw=${STAGING_INCDIR}/mm-audio/qsthw_api', '', d)}"
-RDEPENDS_pulseaudio-server_append_qcs40x += "${@oe.utils.conditional('SITEINFO_BITS', '32', ' pulseaudio-module-qsthw', '', d)}"
-RDEPENDS_pulseaudio-server_append_qcs40x += "${@oe.utils.conditional('SITEINFO_BITS', '32', ' pulseaudio-module-dbus-protocol', '', d)}"
+# Build the qahw module on qcs40x when 64-bit and 32 bit
+DEPENDS_append_qcs40x = " qahw audiohal"
+EXTRA_OECONF_append_qcs40x += " --with-qahw-api=${STAGING_INCDIR}/mm-audio/qahw_api/inc"
+EXTRA_OECONF_append_qcs40x += " --with-qahw=${STAGING_INCDIR}/mm-audio/qahw/inc"
+RDEPENDS_pulseaudio-server_append_qcs40x += " pulseaudio-module-qahw-card"
+
+# Build the qsthw module on qcs40x when 64-bit and 32 bit
+DEPENDS_append_qcs40x = " qsthw qsthw-api"
+EXTRA_OECONF_append_qcs40x += " --with-qsthw=${STAGING_INCDIR}/mm-audio/qsthw_api"
+RDEPENDS_pulseaudio-server_append_qcs40x += " pulseaudio-module-qsthw"
+RDEPENDS_pulseaudio-server_append_qcs40x += " pulseaudio-module-dbus-protocol"
 
 # Build the qahw module on sdmsteppe
 DEPENDS_append_sdmsteppe = " qahw audiohal"
