@@ -23,6 +23,7 @@ RDEPENDS_packagegroup-adk-gstreamer = " \
 # PulseAudio server + plugins we want to ship
 RDEPENDS_packagegroup-adk-pulseaudio = " \
     pulseaudio-server \
+    pulseaudio-group-modules \
     pulseaudio-module-bluetooth-policy \
     pulseaudio-module-bluetooth-discover \
     pulseaudio-module-bluez5-discover \
@@ -34,5 +35,6 @@ RDEPENDS_packagegroup-adk-pulseaudio = " \
     pulseaudio-module-role-ignore \
     pulseaudio-module-role-ducking \
     pulseaudio-module-policy-voiceui \
+    pulseaudio-module-dbus-protocol \
     pulseaudio-module-remap-sink \
     "
