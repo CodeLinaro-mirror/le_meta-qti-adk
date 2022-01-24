@@ -24,6 +24,7 @@ RDEPENDS_packagegroup-adk-gstreamer = " \
 RDEPENDS_packagegroup-adk-pulseaudio = " \
     pulseaudio-server \
     pulseaudio-group-modules \
+    pulseaudio-effects \
     pulseaudio-module-bluetooth-policy \
     pulseaudio-module-bluetooth-discover \
     pulseaudio-module-bluez5-discover \
