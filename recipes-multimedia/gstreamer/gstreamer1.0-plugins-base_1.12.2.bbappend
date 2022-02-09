@@ -3,7 +3,7 @@ SRC_URI_append = " \
   file://0001-audioringbuffer-Don-t-calculate-bytes-per-sample-unl.patch \
   file://0002-audiobasesrc-Handle-capture-of-non-PCM-data.patch \
   file://0003-audioringbuffer-Add-support-for-IEC61937-payloaded-d.patch \
-  https://source.codeaurora.org/quic/le/gstreamer/gst-plugins-base/patch/?id=5767d65321ce34daeaf6a63d757390b80d44f8c2;downloadfilename=5767d65321ce34daeaf6a63d757390b80d44f8c2.patch;name=he-aac-rate-fix \
+  https://git.codelinaro.org/clo/gstreamer/gst-plugins-base/patch/?id=5767d65321ce34daeaf6a63d757390b80d44f8c2;downloadfilename=5767d65321ce34daeaf6a63d757390b80d44f8c2.patch;name=he-aac-rate-fix \
   file://0005-audio-channels-Add-a-number-of-auxiliary-channels.patch \
 "
 
