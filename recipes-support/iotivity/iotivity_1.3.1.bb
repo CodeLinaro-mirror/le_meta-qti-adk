@@ -7,10 +7,9 @@ EXTRANATIVEPATH += "chrpath-native"
 SECTION = "libs"
 LICENSE = "Apache-2.0"
 LIC_FILES_CHKSUM = "file://LICENSE.md;md5=22bf216f3077c279aed7b36b1fa9e6d1"
-
 branch_iotivity ?= "iotivity/1.3-rel"
 SRCREV ?= "633dc231b8d9967520627528a92506efca7cebcd"
-url_iotivity ?= "git://source.codeaurora.org/quic/le/Iotivity.git;destsuffix=${S};branch=${branch_iotivity};protocol=https"
+url_iotivity ?= "${CLO_LE_GIT}/Iotivity.git;destsuffix=${S};branch=caf_migration/${branch_iotivity};protocol=https"
 SRC_URI += "\
   ${url_iotivity}\
   file://01_build_config.patch\
