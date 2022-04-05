@@ -1,0 +1,40 @@
+From c563525b5b622e5fdf29516a307b3352e5d6cf4e Mon Sep 17 00:00:00 2001
+From: Chaithanya Krishna Bacharaju <quic_chaithan@quicinc.com>
+Date: Mon, 28 Mar 2022 13:07:21 +0530
+Subject: [PATCH] Suppress received more decoded frames and can't copy metadata
+ messages
+
+Change-Id: Ic4854584f06839397d7c7b4874c2aa73bb5393a9
+---
+ gst-libs/gst/audio/gstaudiodecoder.c | 8 ++++----
+ 1 file changed, 4 insertions(+), 4 deletions(-)
+
+diff --git a/gst-libs/gst/audio/gstaudiodecoder.c b/gst-libs/gst/audio/gstaudiodecoder.c
+index dede766..ceb1613 100644
+--- a/gst-libs/gst/audio/gstaudiodecoder.c
++++ b/gst-libs/gst/audio/gstaudiodecoder.c
+@@ -1260,9 +1260,9 @@ gst_audio_decoder_finish_frame (GstAudioDecoder * dec, GstBuffer * buf,
+     }
+   } else if (G_UNLIKELY (frames > priv->frames.length)) {
+     if (G_LIKELY (!priv->force)) {
+-      GST_ELEMENT_WARNING (dec, STREAM, DECODE,
+-          ("received more decoded frames %d than provided %d", frames,
+-              priv->frames.length), (NULL));
++      GST_DEBUG_OBJECT (dec,
++          "received more decoded frames %d than provided %d", frames,
++              priv->frames.length);
+     }
+     frames = priv->frames.length;
+   }
+@@ -1363,7 +1363,7 @@ gst_audio_decoder_finish_frame (GstAudioDecoder * dec, GstBuffer * buf,
+         gst_buffer_foreach_meta (l->data, foreach_metadata, &data);
+       }
+     } else {
+-      GST_WARNING_OBJECT (dec,
++      GST_DEBUG_OBJECT (dec,
+           "Can't copy metadata because input buffers disappeared");
+     }
+   }
+--
+2.7.4
+
