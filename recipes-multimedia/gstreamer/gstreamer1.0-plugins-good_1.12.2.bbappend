@@ -10,7 +10,7 @@ SRC_URI_append = " \
   file://0006-pulse-Add-channel-mapping-for-newly-added-positions.patch \
   file://0007-pulse-Add-support-for-auxiliary-channel-positions.patch \
   file://0001-pulsedirectsink.patch \
-  https://source.codeaurora.org/quic/le/gstreamer/gst-plugins-good/patch/?id=f0bdec32c1e8c4d67b0a8a0414900f2e1061740c;downloadfilename=f0bdec32c1e8c4d67b0a8a0414900f2e1061740c.patch;name=pulsesink-null-caps \
+  https://git.codelinaro.org/clo/le/gstreamer/gst-plugins-good/patch/?id=f0bdec32c1e8c4d67b0a8a0414900f2e1061740c;downloadfilename=f0bdec32c1e8c4d67b0a8a0414900f2e1061740c.patch;name=pulsesink-null-caps \
   file://0001-add-support-to-set-prebuf-in-properties.patch \
   file://0008-pulse-Add-channel-mapping-for-newly-added-positions.patch \
 "
