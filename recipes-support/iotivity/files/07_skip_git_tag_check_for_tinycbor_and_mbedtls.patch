@@ -1,0 +1,104 @@
+From 68e4ae4ff3ae88e8f43cf8daaa415f8cf96d41f8 Mon Sep 17 00:00:00 2001
+From: Koushik Immadisetty <quic_kimmadis@quicinc.com>
+Date: Mon, 4 Jul 2022 13:23:36 +0530
+Subject: [PATCH] skip git tag check for tinycbor and mbedtls
+
+skip git tag check for tinycbor and mbedtls in SConscript
+files of iotivity, this is to address the iotivity build
+failure due to 'git tag -l'command (in Sconscript files of
+iotivity) execution failure with latest git.
+
+In the current branch of iotivity being used (i.e,
+"iotivity/1.3-rel"), git tag presence checks are being
+performed in SConscripts (getting executed during do_install
+step) for tinycbor (for tag 'v0.4.1') and mbedtls (for tag
+'mbedtls-2.4.2') in the directories where their code is fetched to.
+
+The above tags of tinycbor and mbedtls are already present
+in their latest git repositories that are being fetched with
+the current iotivity recipe, and hence the git tag presence
+check might not be necessary and can be skipped.
+
+Signed-off-by: Koushik Immadisetty <quic_kimmadis@quicinc.com>
+---
+ extlibs/mbedtls/SConscript  | 26 +++++++++++++-------------
+ extlibs/tinycbor/SConscript | 26 +++++++++++++-------------
+ 2 files changed, 26 insertions(+), 26 deletions(-)
+
+diff --git a/extlibs/mbedtls/SConscript b/extlibs/mbedtls/SConscript
+index cf350db..bbdfdf7 100644
+--- a/extlibs/mbedtls/SConscript
++++ b/extlibs/mbedtls/SConscript
+@@ -53,19 +53,19 @@ os.chdir(mbedtls_dir)
+ # the script will always conclude the repo is not up to date because a tag
+ # with that name doesn't exist.
+ # Tizen uses its own process to prepare the mbedTLS repo in gbsbuild.sh.
+-if os.path.exists('.git/HEAD'):
+-    out = subprocess.check_output('git tag -l ' + mbedtls_revision, shell=True)
+-    if mbedtls_revision not in out:
+-        print(out)
+-        msg = '''
+-*********************************** Error: ************************************
+-* Your mbedTLS repo is not up to date with the version required by iotivity.
+-* Please update with the following commands:
+-*     $ cd extlibs/mbedtls/mbedtls
+-*     $ git fetch
+-*******************************************************************************
+-'''
+-        Exit(msg)
++#if os.path.exists('.git/HEAD'):
++#    out = subprocess.check_output('git tag -l ' + mbedtls_revision, shell=True)
++#    if mbedtls_revision not in out:
++#        print(out)
++#        msg = '''
++#*********************************** Error: ************************************
++#* Your mbedTLS repo is not up to date with the version required by iotivity.
++#* Please update with the following commands:
++#*     $ cd extlibs/mbedtls/mbedtls
++#*     $ git fetch
++#*******************************************************************************
++#'''
++#        Exit(msg)
+
+ found = False
+
+diff --git a/extlibs/tinycbor/SConscript b/extlibs/tinycbor/SConscript
+index 69455fe..3299978 100644
+--- a/extlibs/tinycbor/SConscript
++++ b/extlibs/tinycbor/SConscript
+@@ -45,19 +45,19 @@ os.chdir(cborDir)
+ # Make sure tinycbor_revision stays in sync with extlibs/tinycbor/prep.sh.
+ # This code also assumes tinycbor_revision is a tag; if it changes to a branch
+ # or an arbitrary commit, disable this check below.
+-if target_os != 'tizen' and os.path.exists('.git/HEAD'):
+-    out = subprocess.check_output('git tag -l ' + cborRevision, shell=True)
+-    if cborRevision not in out:
+-        print(out)
+-        msg = '''
+-*********************************** Error: ************************************
+-* Your TinyCBOR repo is not up to date with the version required by iotivity.
+-* Please update with the following commands:
+-*     $ cd extlibs/tinycbor/tinycbor
+-*     $ git fetch
+-*******************************************************************************
+-'''
+-        Exit(msg)
++#if target_os != 'tizen' and os.path.exists('.git/HEAD'):
++#    out = subprocess.check_output('git tag -l ' + cborRevision, shell=True)
++#    if cborRevision not in out:
++#        print(out)
++#        msg = '''
++#*********************************** Error: ************************************
++#* Your TinyCBOR repo is not up to date with the version required by iotivity.
++#* Please update with the following commands:
++#*     $ cd extlibs/tinycbor/tinycbor
++#*     $ git fetch
++#*******************************************************************************
++#'''
++#        Exit(msg)
+
+ # Point TinyCBOR repo to desired release tag
+ if os.path.exists('.git/HEAD'):
+--
+2.7.4
+
