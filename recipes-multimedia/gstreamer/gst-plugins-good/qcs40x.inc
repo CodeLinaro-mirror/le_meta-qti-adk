@@ -35,6 +35,8 @@ SRC_URI_append = " \
   file://0001-Fix-to-handle-the-null-stream-before-flushing.patch \
   file://0001-context-null-check-added-at-gst_pulsedirectsrc_devic.patch \
   file://0001-pulsedirectsink-unref-the-split-buff-in-render.patch \
+  file://0001-pulsedirectsrc-Fix-for-memory-leaks.patch \
+  file://0001-pulsedirectsink-Fix-for-memory-leak.patch \
 "
 
 SRC_URI[pulsesink-null-caps.md5] = "9db41a6c98cb66a040bcbc5400beb94e"
