@@ -27,6 +27,8 @@ SRC_URI_append = " \
   file://0001-pulsedirectsink-Render-buffers-relatively.patch \
   file://0001-Support-to-parse-MPEG2-AAC-Dual-Mono-Streams.patch \
   file://0001-Support-to-parse-MPEG4-AAC-Dual-Mono-Streams.patch \
+  file://0001-aacparse-add-stream-switch-support.patch \
+  file://0001-aacparse-enable-AAC-stream-switch-detection-in-the-l.patch \
   file://0001-pulsedirectsrc-Async-queue-to-collect-PA-Buffers.patch \
   file://0100-pulsedirect-add-trace-log.patch \
   file://0001-Support-for-DSD-to-fill-the-format-info-for-caps-neg.patch \

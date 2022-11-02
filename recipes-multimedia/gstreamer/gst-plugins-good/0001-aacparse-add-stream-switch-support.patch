@@ -1,0 +1,80 @@
+From 948747cb027514c5a5d4c213a7ffcd105bcc0a38 Mon Sep 17 00:00:00 2001
+From: Sameer Panduranga Amingad<samingad@codeaurora.org>
+Date: Fri, 6 Nov 2020 15:38:05 +0900
+Subject: [PATCH] aacparse: add stream switch support
+
+Signed-off-by: Sameer Panduranga Amingad<samingadcodeaurora.org>
+---
+ gst/audioparsers/gstaacparse.c | 30 +++++++++++++++++++++++++-----
+ 1 file changed, 25 insertions(+), 5 deletions(-)
+
+diff --git a/gst/audioparsers/gstaacparse.c b/gst/audioparsers/gstaacparse.c
+index 6a2d2e7..75354a3 100644
+--- a/gst/audioparsers/gstaacparse.c
++++ b/gst/audioparsers/gstaacparse.c
+@@ -945,6 +945,10 @@ gst_aac_parse_detect_stream (GstAacParse * aacparse,
+         rate, channels, aacparse->object_type, aacparse->mpegversion);
+
+     gst_base_parse_set_syncable (GST_BASE_PARSE (aacparse), TRUE);
++    aacparse->sample_rate = rate;
++    aacparse->channels = channels;
++
++    gst_aac_parse_set_src_caps (aacparse, NULL);
+
+     return TRUE;
+   }
+@@ -987,6 +991,10 @@ gst_aac_parse_detect_stream (GstAacParse * aacparse,
+     }
+
+     gst_base_parse_set_syncable (GST_BASE_PARSE (aacparse), TRUE);
++    aacparse->sample_rate = rate;
++    aacparse->channels = channels;
++
++    gst_aac_parse_set_src_caps (aacparse, NULL);
+
+     return TRUE;
+   }
+@@ -1373,11 +1381,17 @@ gst_aac_parse_handle_frame (GstBaseParse * parse,
+
+     GST_LOG_OBJECT (aacparse, "rate: %d, chans: %d", rate, channels);
+
+-    if (G_UNLIKELY (rate != aacparse->sample_rate
+-            || channels != aacparse->channels)) {
++    if (rate != aacparse->sample_rate
++            || channels != aacparse->channels) {
+       aacparse->sample_rate = rate;
+       aacparse->channels = channels;
+
++      GST_DEBUG_OBJECT (aacparse, "Posting a AAC_stream_switch Msg\n");
++      gst_element_post_message (GST_ELEMENT (aacparse),
++      gst_message_new_application (
++      GST_OBJECT (aacparse),
++      gst_structure_new_empty ("AAC_stream_switch")));
++
+       if (!gst_aac_parse_set_src_caps (aacparse, NULL)) {
+         /* If linking fails, we need to return appropriate error */
+         ret = GST_FLOW_NOT_LINKED;
+@@ -1406,11 +1420,18 @@ gst_aac_parse_handle_frame (GstBaseParse * parse,
+       goto exit;
+     }
+
+-    if (G_UNLIKELY (rate != aacparse->sample_rate
+-            || channels != aacparse->channels)) {
++    if (rate != aacparse->sample_rate
++            || channels != aacparse->channels) {
+       aacparse->sample_rate = rate;
+       aacparse->channels = channels;
+       setcaps = TRUE;
++
++      GST_DEBUG_OBJECT (aacparse, "Posting a AAC_stream_switch Msg\n");
++      gst_element_post_message (GST_ELEMENT (aacparse),
++      gst_message_new_application (
++      GST_OBJECT (aacparse),
++      gst_structure_new_empty ("AAC_stream_switch")));
++
+       GST_INFO_OBJECT (aacparse, "New LOAS config: %d Hz, %d channels", rate,
+           channels);
+     }
+--
+2.21.0.windows.1
+
