@@ -2,8 +2,8 @@
 
 [Unit]
 Description=PulseAudio Sound Service
-After=init_audio.service adsprpc.service adsprpcd_audiopd.service adsprpcd_sensorspd.service
-Requires=init_audio.service adsprpc.service adsprpcd_audiopd.service adsprpcd_sensorspd.service
+After=init_audio.service adsprpcd.service adsprpcd_audiopd.service adsprpcd_sensorspd.service
+Requires=init_audio.service adsprpcd.service adsprpcd_audiopd.service adsprpcd_sensorspd.service
 
 [Service]
 # Note that notify will only work if --daemonize=no
