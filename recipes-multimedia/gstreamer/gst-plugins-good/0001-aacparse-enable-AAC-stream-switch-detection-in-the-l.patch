@@ -1,0 +1,60 @@
+From beea6b5ac5fd4aa55d61832155caddea397cf381 Mon Sep 17 00:00:00 2001
+From: Koushik Immadisetty <quic_kimmadis@quicinc.com>
+Date: Mon, 19 Sep 2022 16:47:09 +0530
+Subject: [PATCH] aacparse : enable AAC stream switch detection in the
+ lost_sync case
+
+Signed-off-by: Koushik Immadisetty <quic_kimmadis@quicinc.com>
+---
+ gst/audioparsers/gstaacparse.c | 21 +++++++++++++++++----
+ 1 file changed, 17 insertions(+), 4 deletions(-)
+
+diff --git a/gst/audioparsers/gstaacparse.c b/gst/audioparsers/gstaacparse.c
+index 75354a3..f06580e 100644
+--- a/gst/audioparsers/gstaacparse.c
++++ b/gst/audioparsers/gstaacparse.c
+@@ -877,6 +877,7 @@ gst_aac_parse_detect_stream (GstAacParse * aacparse,
+   gboolean found = FALSE;
+   guint need_data_adts = 0, need_data_loas;
+   guint i = 0;
++  GstAacHeaderType header_type = aacparse->header_type;
+
+   GST_DEBUG_OBJECT (aacparse, "Parsing header data");
+
+@@ -945,8 +946,14 @@ gst_aac_parse_detect_stream (GstAacParse * aacparse,
+         rate, channels, aacparse->object_type, aacparse->mpegversion);
+
+     gst_base_parse_set_syncable (GST_BASE_PARSE (aacparse), TRUE);
+-    aacparse->sample_rate = rate;
+-    aacparse->channels = channels;
++
++    // Update the channels and sample_rate only for the first frame.
++    // This will enable the AAC_stream_switch detection in case of stream switch
++    // without device switch and lost_sync set
++    if (header_type == DSPAAC_HEADER_NOT_PARSED) {
++      aacparse->sample_rate = rate;
++      aacparse->channels = channels;
++    }
+
+     gst_aac_parse_set_src_caps (aacparse, NULL);
+
+@@ -991,8 +998,14 @@ gst_aac_parse_detect_stream (GstAacParse * aacparse,
+     }
+
+     gst_base_parse_set_syncable (GST_BASE_PARSE (aacparse), TRUE);
+-    aacparse->sample_rate = rate;
+-    aacparse->channels = channels;
++
++    // Update the channels and sample_rate only for the first frame.
++    // This will enable the AAC_stream_switch detection in case of stream switch
++    // without device switch and lost_sync set
++    if (header_type == DSPAAC_HEADER_NOT_PARSED) {
++      aacparse->sample_rate = rate;
++      aacparse->channels = channels;
++    }
+
+     gst_aac_parse_set_src_caps (aacparse, NULL);
+
+--
+2.7.4
+
