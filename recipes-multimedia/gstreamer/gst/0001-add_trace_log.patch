@@ -1,42 +1,40 @@
-From dcbc1f64b1426af20ccf6acc3f9852b3bd27885f Mon Sep 17 00:00:00 2001
+From ba14af58acefb7183f51a471cf90c40e5c20d7c1 Mon Sep 17 00:00:00 2001
 From: Jehan Bing <jbing@codeaurora.org>
 Date: Fri, 25 Sep 2020 10:57:51 -0700
 Subject: [PATCH] trace_log: Add packet tracing framework based on QTimer
 
 Signed-off-by: Jehan Bing <jbing@codeaurora.org>
 ---
- gst/Makefile.am |   4 +-
+ gst/meson.build |   2 +
  gst/trace_log.c | 126 ++++++++++++++++++++++++++++++++++++++++++++++++
  gst/trace_log.h |  45 +++++++++++++++++
- 3 files changed, 174 insertions(+), 1 deletion(-)
+ 3 files changed, 173 insertions(+)
  create mode 100644 gst/trace_log.c
  create mode 100644 gst/trace_log.h
 
-diff --git a/gst/Makefile.am b/gst/Makefile.am
-index 78d10c23e..cf6bde07f 100644
---- a/gst/Makefile.am
-+++ b/gst/Makefile.am
-@@ -119,6 +119,7 @@ libgstreamer_@GST_API_VERSION@_la_SOURCES = \
- 	gstutils.c		\
- 	gstvalue.c		\
- 	gstparse.c		\
-+	trace_log.c		\
- 	$(GST_REGISTRY_SRC)
- 
- # do not put files in the distribution that are generated
-@@ -232,7 +233,8 @@ gst_headers =			\
- 	gstutils.h		\
- 	gstvalue.h		\
- 	gstregistry.h		\
--	gstparse.h
-+	gstparse.h		\
-+	trace_log.h
- 
- libgstreamer_@GST_API_VERSION@include_HEADERS = $(gst_headers) math-compat.h
- 
+diff --git a/gst/meson.build b/gst/meson.build
+index 3efdf43..e6cde31 100644
+--- a/gst/meson.build
++++ b/gst/meson.build
+@@ -71,6 +71,7 @@ gst_sources = files(
+   'gstutils.c',
+   'gstvalue.c',
+   'gstparse.c',
++  'trace_log.c',
+ )
+
+ gst_headers = files(
+@@ -146,6 +147,7 @@ gst_headers = files(
+   'gstvalue.h',
+   'gstregistry.h',
+   'gstparse.h',
++  'trace_log.h',
+   'math-compat.h',
+ )
+ install_headers(gst_headers, subdir : 'gstreamer-1.0/gst')
 diff --git a/gst/trace_log.c b/gst/trace_log.c
 new file mode 100644
-index 000000000..4f4a3d867
+index 0000000..4f4a3d8
 --- /dev/null
 +++ b/gst/trace_log.c
 @@ -0,0 +1,126 @@
@@ -168,7 +166,7 @@ index 000000000..4f4a3d867
 +}
 diff --git a/gst/trace_log.h b/gst/trace_log.h
 new file mode 100644
-index 000000000..944fc8caf
+index 0000000..944fc8c
 --- /dev/null
 +++ b/gst/trace_log.h
 @@ -0,0 +1,45 @@
@@ -218,5 +216,5 @@ index 000000000..944fc8caf
 +
 +#endif /* __GST_TRACE_LOG_H__ */
 -- 
-2.29.0
+2.17.1
 
