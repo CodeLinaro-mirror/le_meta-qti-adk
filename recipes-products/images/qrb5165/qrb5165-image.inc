@@ -12,6 +12,6 @@ IMAGE_INSTALL += "${@bb.utils.contains('MULTILIB_VARIANTS', 'lib32', 'lib32-pack
 IMAGE_INSTALL += "${@bb.utils.contains('MULTILIB_VARIANTS', 'lib32', 'lib32-packagegroup-adk-gstreamer', '', d)}"
 IMAGE_INSTALL += "packagegroup-adk-gstreamer"
 
-IMAGE_INSTALL_remove = "lib32-alexa-voice-client alexa-voice-client"
+IMAGE_INSTALL:remove = "lib32-alexa-voice-client alexa-voice-client"
 
 IMAGE_INSTALL += "${@bb.utils.contains('MULTILIB_VARIANTS', 'lib32', 'lib32-pulseaudio-effects', 'pulseaudio-effects', d)}"

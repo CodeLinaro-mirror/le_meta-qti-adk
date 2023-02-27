@@ -1,11 +1,11 @@
 SUMMARY = "ADK Config Data"
 LICENSE = "BSD-3-Clause"
 
-FILESPATH_prepend = "${WORKSPACE}/vendor/qcom/opensource/:"
+FILESPATH:prepend = "${WORKSPACE}/vendor/qcom/opensource/:"
 
 SRC_URI = "file://adk-data/"
 
-FILES_${PN} += "${userfsdatadir}/adk.rules.db \
+FILES:${PN} += "${userfsdatadir}/adk.rules.db \
                 ${userfsdatadir}/adk.core.db \
                 ${userfsdatadir}/adk.button.db \
                 ${userfsdatadir}/adk.device.db \

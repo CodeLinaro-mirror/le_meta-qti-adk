@@ -12,18 +12,18 @@ PACKAGES = " \
     packagegroup-adk-utils \
     "
 
-RDEPENDS_packagegroup-adk = " \
+RDEPENDS:packagegroup-adk = " \
     adk-managers \
     voice-ui-framework \
     iotsys \
     adk-system-interface-sampleapp \
     "
 
-RDEPENDS_packagegroup-adk-tests = " \
+RDEPENDS:packagegroup-adk-tests = " \
     adk-mediaplayer-lib-tests \
     "
 
-RDEPENDS_packagegroup-adk-utils = " \
+RDEPENDS:packagegroup-adk-utils = " \
     adk-mediaplayer-lib-cli \
     pulseaudio-misc \
     adk-message-service-utils \

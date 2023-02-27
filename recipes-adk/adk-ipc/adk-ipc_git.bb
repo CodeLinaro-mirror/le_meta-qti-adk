@@ -4,8 +4,8 @@ LICENSE = "BSD-3-Clause"
 DEPENDS = "glib-2.0 dbus-glib sdbus-c++"
 
 LIC_FILES_CHKSUM = "file://${COREBASE}/meta/files/common-licenses/${LICENSE};md5=550794465ba0ec5312d6919e203a55f9"
-FILESEXTRAPATHS_prepend := "${THISDIR}/files:"
-FILESPATH_prepend = "${WORKSPACE}/vendor/qcom/opensource/:"
+FILESEXTRAPATHS:prepend := "${THISDIR}/files:"
+FILESPATH:prepend = "${WORKSPACE}/vendor/qcom/opensource/:"
 
 SRC_URI = "file://adk-ipc/ \
            file://dbus-session-env.sh \
@@ -14,25 +14,25 @@ SRC_URI = "file://adk-ipc/ \
 
 S = "${WORKDIR}/adk-ipc"
 
-RDEPENDS_${PN} = "dbus-lib glib-2.0 dbus-glib"
+RDEPENDS:${PN} = "dbus-lib glib-2.0 dbus-glib"
 
 PACKAGES =+ "${PN}-lib"
 
-FILES_${PN}-lib = "${libdir}/lib*.so*"
-RRECOMMENDS_${PN}-lib = "${PN}"
+FILES:${PN}-lib = "${libdir}/lib*.so*"
+RRECOMMENDS:${PN}-lib = "${PN}"
 
 EXTRA_OECMAKE = "-DWITH_IPC_EXAMPLES=OFF \
                  -DWITH_TESTS=OFF \
                 "
 
-FILES_${PN}-dbg_append = " \
+FILES:${PN}-dbg:append = " \
   ${libdir}/${BPN}/examples/rules-manager/.debug \
   ${libdir}/${BPN}/examples/led-manager/.debug \
   ${libdir}/${BPN}/examples/button-manager/.debug"
 
 inherit cmake pkgconfig systemd
 
-do_install_append() {
+do_install:append() {
   install -d -m 0755 ${D}${bindir}/
   install -m 0755 ${WORKDIR}/dbus-session-env.sh ${D}${bindir}/
 
@@ -40,4 +40,4 @@ do_install_append() {
   install -m 0644 ${WORKDIR}/dbus-launch.service ${D}${systemd_system_unitdir}
 }
 
-SYSTEMD_SERVICE_${PN} = "dbus-launch.service"
+SYSTEMD_SERVICE:${PN} = "dbus-launch.service"

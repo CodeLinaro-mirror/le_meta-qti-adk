@@ -8,13 +8,13 @@ SAMPLE_APP_DIR = "code-sample"
 # Local full-path of sample application code
 SAMPLE_APP_PATH_PREPEND = "${WORKSPACE}/vendor/qcom/opensource/adk-tools/adk-system-interface-tool"
 
-FILESPATH_prepend = "${SAMPLE_APP_PATH_PREPEND}:"
+FILESPATH:prepend = "${SAMPLE_APP_PATH_PREPEND}:"
 SRC_URI = "file://${SAMPLE_APP_DIR}"
 
 SRC_DIR = "${SAMPLE_APP_PATH_PREPEND}/${SAMPLE_APP_DIR}"
 S = "${WORKDIR}/${SAMPLE_APP_DIR}"
 
 DEPENDS = "adk-messages adk-message-service glib-2.0 gtest"
-RDEPENDS_${PN} = "adk-messages adk-message-service glib-2.0 gtest"
+RDEPENDS:${PN} = "adk-messages adk-message-service glib-2.0 gtest"
 
 inherit cmake
