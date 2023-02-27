@@ -27,7 +27,7 @@ index 4a50ff4df..e43cbf080 100644
  
    gst_pulsedirectsink_set_provide_clock (psink, DEFAULT_PROVIDE_CLOCK);
  
-+  psink->trace = GST_TTP_TRACE_LOG_STATIC_INIT;
++  //psink->trace = GST_TTP_TRACE_LOG_STATIC_INIT;
 +
    g_atomic_int_set (&psink->unlocked, 0);
  }
@@ -36,7 +36,7 @@ index 4a50ff4df..e43cbf080 100644
  {
    GstPulseDirectSink *psink = GST_PULSEDIRECTSINK_CAST (obj);
  
-+  gst_ttp_trace_close(&psink->trace);
++  //gst_ttp_trace_close(&psink->trace);
 +
    g_free (psink->server);
    g_free (psink->device);
@@ -45,8 +45,8 @@ index 4a50ff4df..e43cbf080 100644
    } else {
      /* In timestamp/compressed mode, send the data as-is to the sink and hope
       * for the best */
-+    gst_ttp_trace_ts(&psink->trace, "pulsedirectsink_in",
-+        GST_BUFFER_PTS (buf), GST_BUFFER_DURATION (buf), info.size);
++    //gst_ttp_trace_ts(&psink->trace, "pulsedirectsink_in",
++        //GST_BUFFER_PTS (buf), GST_BUFFER_DURATION (buf), info.size);
 +
      if (info.size > MAX_WRITE_SIZE) {
        // max num of samples per write is
@@ -56,8 +56,8 @@ index 4a50ff4df..e43cbf080 100644
          gst_buffer_unmap (split_buff, &chunk_info);
          chunk_pts += duration;
 +
-+        gst_ttp_trace_ts(&psink->trace, "pulsedirectsink_out",
-+            chunk_pts, duration, chunk_info.size);
++        //gst_ttp_trace_ts(&psink->trace, "pulsedirectsink_out",
++            //chunk_pts, duration, chunk_info.size);
        }
  
        if (predicted_last_chunk_size
@@ -65,8 +65,8 @@ index 4a50ff4df..e43cbf080 100644
            GST_TIME_ARGS (duration), chunk_info.size);
        gst_buffer_unmap (split_buff, &chunk_info);
        chunk_pts += duration;
-+      gst_ttp_trace_ts(&psink->trace, "pulsedirectsink_out",
-+          chunk_pts, duration, chunk_info.size);
++      //gst_ttp_trace_ts(&psink->trace, "pulsedirectsink_out",
++          //chunk_pts, duration, chunk_info.size);
  
        if (predicted_last_chunk_size) {
          split_buff =
@@ -74,15 +74,15 @@ index 4a50ff4df..e43cbf080 100644
              " size : %" G_GSIZE_FORMAT, GST_TIME_ARGS (chunk_pts),
              GST_TIME_ARGS (duration), chunk_info.size);
          gst_buffer_unmap (split_buff, &chunk_info);
-+        gst_ttp_trace_ts(&psink->trace, "pulsedirectsink_out",
-+            chunk_pts, duration, chunk_info.size);
++        //gst_ttp_trace_ts(&psink->trace, "pulsedirectsink_out",
++            //chunk_pts, duration, chunk_info.size);
        }
      } else {
        pa_stream_write_ts (psink->stream, info.data, info.size, NULL, 0,
            PA_SEEK_RELATIVE, GST_BUFFER_PTS (buf), GST_BUFFER_DURATION (buf),
            GST_BUFFER_IS_DISCONT (buf) ? PA_BUFFER_DISCONT : PA_BUFFER_NOFLAGS);
-+      gst_ttp_trace_ts(&psink->trace, "pulsedirectsink_out",
-+          GST_BUFFER_PTS (buf), GST_BUFFER_DURATION (buf), info.size);
++      //gst_ttp_trace_ts(&psink->trace, "pulsedirectsink_out",
++          //GST_BUFFER_PTS (buf), GST_BUFFER_DURATION (buf), info.size);
      }
    }
  
@@ -91,8 +91,8 @@ index 4a50ff4df..e43cbf080 100644
  
    pa_threaded_mainloop_unlock (psink->mainloop);
 +
-+  gst_ttp_trace_newstream(&psink->trace, "pulsedirectsink_in");
-+  gst_ttp_trace_newstream(&psink->trace, "pulsedirectsink_out");
++  //gst_ttp_trace_newstream(&psink->trace, "pulsedirectsink_in");
++  //gst_ttp_trace_newstream(&psink->trace, "pulsedirectsink_out");
 +
    return TRUE;
  
@@ -101,7 +101,7 @@ index 4a50ff4df..e43cbf080 100644
  
    pa_threaded_mainloop_unlock (psink->mainloop);
  
-+  gst_ttp_trace_close(&psink->trace);
++  //gst_ttp_trace_close(&psink->trace);
 +
    return TRUE;
  }
@@ -122,7 +122,7 @@ index d31b1dc7a..28af3e324 100644
  #define __GST_PULSEDIRECTSINK_H__
  
  #include <gst/base/gstbasesink.h>
-+#include <gst/trace_log.h>
++#//include <gst/trace_log.h>
  
  #include <pulse/pulseaudio.h>
  
@@ -130,7 +130,7 @@ index d31b1dc7a..28af3e324 100644
  
    GstStructure *properties;
  
-+  gst_ttp_trace_log trace;
++  //gst_ttp_trace_log trace;
 +
    volatile gint unlocked;
  };
@@ -144,7 +144,7 @@ index 92cf26db0..c29cc76a5 100644
    gst_base_src_set_format (GST_BASE_SRC (pulsesrc), GST_FORMAT_TIME);
    gst_base_src_set_do_timestamp (GST_BASE_SRC (pulsesrc), TRUE);
 +
-+  pulsesrc->trace = GST_TTP_TRACE_LOG_STATIC_INIT;
++  //pulsesrc->trace = GST_TTP_TRACE_LOG_STATIC_INIT;
  }
  
  static gboolean
@@ -152,7 +152,7 @@ index 92cf26db0..c29cc76a5 100644
  {
    GstPulseDirectSrc *psrc = GST_PULSEDIRECTSRC_CAST (obj);
  
-+  gst_ttp_trace_close(&psrc->trace);
++  //gst_ttp_trace_close(&psrc->trace);
 +
    g_free (psrc->server);
    g_free (psrc->device);
@@ -161,8 +161,8 @@ index 92cf26db0..c29cc76a5 100644
        GST_LOG_OBJECT (pulsesrc,
            " Peeked with ts length : %u  and ts %" GST_TIME_FORMAT,
            pulsesrc->read_buffer_length, GST_TIME_ARGS (ts));
-+      gst_ttp_trace_ts(&pulsesrc->trace, "pulsedirectsrc",
-+          ts, (guint64)-1, pulsesrc->read_buffer_length);
++      //gst_ttp_trace_ts(&pulsesrc->trace, "pulsedirectsrc",
++          //ts, (guint64)-1, pulsesrc->read_buffer_length);
      } else {
        if (pa_stream_peek (pulsesrc->stream, &pulsesrc->read_buffer,
                &pulsesrc->read_buffer_length) < 0)
@@ -170,7 +170,7 @@ index 92cf26db0..c29cc76a5 100644
  
    pa_threaded_mainloop_unlock (pulsesrc->mainloop);
  
-+  gst_ttp_trace_newstream(&pulsesrc->trace, "pulsedirectsrc");
++  //gst_ttp_trace_newstream(&pulsesrc->trace, "pulsedirectsrc");
 +
    return TRUE;
  
@@ -179,7 +179,7 @@ index 92cf26db0..c29cc76a5 100644
    pulsesrc->read_buffer = NULL;
    pulsesrc->read_buffer_length = 0;
  
-+  gst_ttp_trace_close(&pulsesrc->trace);
++  //gst_ttp_trace_close(&pulsesrc->trace);
 +
    return TRUE;
  }
@@ -192,7 +192,7 @@ index c1ccb3f84..5a668cce5 100644
  #define __GST_PULSEDIRECT_SRC_H__
  
  #include <gst/gst.h>
-+#include <gst/trace_log.h>
++#//include <gst/trace_log.h>
  
  #include <pulse/pulseaudio.h>
  #include <pulse/thread-mainloop.h>
@@ -201,7 +201,7 @@ index c1ccb3f84..5a668cce5 100644
    guint channels;
    GstClockTime capture_interval;
 +
-+  gst_ttp_trace_log trace;
++  //gst_ttp_trace_log trace;
  };
  
  struct _GstPulseDirectSrcClass
