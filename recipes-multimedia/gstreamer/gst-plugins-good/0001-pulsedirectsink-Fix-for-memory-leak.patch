@@ -1,0 +1,50 @@
+From 207ac7dbfe289b7ce7bdeab8163f3aad4d3f8f89 Mon Sep 17 00:00:00 2001
+From: Koushik Immadisetty <quic_kimmadis@quicinc.com>
+Date: Mon, 25 Jul 2022 22:06:19 +0530
+Subject: [PATCH] pulsedirectsink : Fix for memory leak
+
+In the current pulsedirectsink,
+when there are more than one caps event, when a new stream
+is being created for second caps event, the existing stream
+(if at all there) is not being destroyed which is resulting
+in memory leak as the first stream is not being
+destroyed else where.
+
+So to address this memory leak, we are destroying existing
+stream(if at all there) before proceeding with creation of new stream
+
+Also, dropping extra ref to caps after gst_caps_replace call
+
+Signed-off-by: Koushik Immadisetty <quic_kimmadis@quicinc.com>
+---
+ ext/pulse/pulsedirectsink.c | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/ext/pulse/pulsedirectsink.c b/ext/pulse/pulsedirectsink.c
+index 03f052b..e4354bd 100644
+--- a/ext/pulse/pulsedirectsink.c
++++ b/ext/pulse/pulsedirectsink.c
+@@ -1229,6 +1229,8 @@ gst_pulsedirectsink_parse_caps (GstAudioRingBufferSpec * spec, GstCaps * caps)
+   }
+
+   gst_caps_replace (&spec->caps, caps);
++  /* drop extra ref */
++  gst_caps_unref (caps);
+
+   /* TODO: check for segsize segtotal and seglatency */
+   spec->info = info;
+@@ -1283,6 +1285,11 @@ gst_pulsedirectsink_create_stream (GstPulseDirectSink * psink)
+
+   pa_threaded_mainloop_lock (psink->mainloop);
+
++  //if there is already a stream, destroy it, else might result in memory leak
++  if(psink->stream) {
++    gst_pulsedirectsink_destroy_stream(psink);
++  }
++
+   GST_DEBUG_OBJECT (psink, "creating a stream ");
+
+   /* enable event notifications */
+--
+2.7.4
+

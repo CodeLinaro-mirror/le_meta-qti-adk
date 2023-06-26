@@ -1,0 +1,67 @@
+From 1f73c40d8a423827c6526ef9be1ea7be6bed1bb2 Mon Sep 17 00:00:00 2001
+From: Koushik Immadisetty <quic_kimmadis@quicinc.com>
+Date: Wed, 13 Jul 2022 16:23:20 +0530
+Subject: [PATCH] pulsedirectsrc : Fix for memory leaks
+
+In the current pulsedirectsrc whenever there is a new stream
+being created (via gst_pulsedirectsrc_create_stream),
+- A new GAsyncQueue is being created, also
+- format is being created newly (via gst_pulse_fill_format_info)
+
+Above are not being freed by the time one more or next stream
+creation, so freeing them when the current stream is being
+destroyed (via gst_pulsedirectsrc_destroy_stream)
+
+Also, dropping extra ref to caps after gst_caps_replace call
+
+Signed-off-by: Koushik Immadisetty <quic_kimmadis@quicinc.com>
+---
+ ext/pulse/pulsedirectsrc.c | 11 ++++++++---
+ 1 file changed, 8 insertions(+), 3 deletions(-)
+
+diff --git a/ext/pulse/pulsedirectsrc.c b/ext/pulse/pulsedirectsrc.c
+index 9873ce9..f0d456b 100644
+--- a/ext/pulse/pulsedirectsrc.c
++++ b/ext/pulse/pulsedirectsrc.c
+@@ -284,6 +284,7 @@ gst_pulsedirectsrc_init (GstPulseDirectSrc * pulsesrc)
+   pulsesrc->read_buffer = NULL;
+   pulsesrc->read_buffer_length = 0;
+
++  pulsesrc->format = NULL;
+   pa_sample_spec_init (&pulsesrc->sample_spec);
+
+   pulsesrc->paused = FALSE;
+@@ -347,6 +348,11 @@ gst_pulsedirectsrc_destroy_stream (GstPulseDirectSrc * pulsesrc)
+     pulsesrc->source_output_idx = PA_INVALID_INDEX;
+     g_object_notify (G_OBJECT (pulsesrc), "source-output-index");
+   }
++  gst_pulsedirectsrc_uref_buffer_queue (pulsesrc);
++  if (pulsesrc->format) {
++    pa_format_info_free (pulsesrc->format);
++    pulsesrc->format = NULL;
++  }
+
+   g_free (pulsesrc->device_description);
+   pulsesrc->device_description = NULL;
+@@ -1432,6 +1438,8 @@ gst_pulsedirectsrc_parse_caps (GstAudioRingBufferSpec * spec, GstCaps * caps)
+   }
+
+   gst_caps_replace (&spec->caps, caps);
++  /* drop extra ref */
++  gst_caps_unref (caps);
+
+   /* TODO: check for segsize segtotal and seglatency */
+   spec->info = info;
+@@ -1584,9 +1592,6 @@ gst_pulsedirectsrc_create_stream (GstPulseDirectSrc * pulsesrc,
+     if (!gst_pulsedirectsrc_parse_caps (&new_spec, *caps))
+       goto invalid_caps;
+
+-    /* Keep the refcount of the caps at 1 to make them writable */
+-    gst_caps_unref (new_spec.caps);
+-
+     if (!need_channel_layout
+         && !gst_pulse_gst_to_channel_map (&channel_map, &new_spec)) {
+       need_channel_layout = TRUE;
+--
+2.7.4
+
