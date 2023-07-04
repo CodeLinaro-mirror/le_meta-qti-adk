@@ -6,7 +6,7 @@ LIC_FILES_CHKSUM = "file://${COREBASE}/meta/files/common-licenses/${LICENSE};md5
 PR = "r25"
 WORKSPACE_VUIFWORKDIR = "adk-voice-ui-framework"
 
-FILESPATH_prepend = "${WORKSPACE}/vendor/qcom/opensource:"
+FILESPATH:prepend = "${WORKSPACE}/vendor/qcom/opensource:"
 
 SRC_URI = "\
             file://${WORKSPACE_VUIFWORKDIR} \
@@ -41,12 +41,12 @@ DEPENDS += "${@bb.utils.contains('MACHINE', 'apq8009', 'curl adk-config adk-ipc 
             ${@bb.utils.contains('PACKAGECONFIG', 'avs modular-client', 'gtest', '', d)} \
            "
 
-RDEPENDS_${PN} += "${@bb.utils.contains('MACHINE', 'apq8009', 'jsoncpp', '', d)} \
+RDEPENDS:${PN} += "${@bb.utils.contains('MACHINE', 'apq8009', 'jsoncpp', '', d)} \
                    ${@bb.utils.contains('MACHINE', 'apq8017', 'jsoncpp', '', d)} \
                    ${@bb.utils.contains_any('BASEMACHINE', 'qcs40x sdmsteppe qrb5165', 'jsoncpp', '', d)} \
                    ${@bb.utils.contains('PACKAGECONFIG', 'avs modular-client', 'gtest', '', d)} \
                   "
-#RDEPENDS_${PN}-tests = "${PN}"
+#RDEPENDS:${PN}-tests = "${PN}"
 
 SRC_DIR = "${WORKSPACE}/vendor/qcom/proprietary/${WORKSPACE_VUIFWORKDIR}/"
 S = "${WORKDIR}/${WORKSPACE_VUIFWORKDIR}/"
@@ -125,7 +125,7 @@ SOLIBS = ".so"
 FILES_SOLIBSDEV = ""
 
 #Specify install appends
-do_install_append() {
+do_install:append() {
 
     install -d ${D}${systemd_system_unitdir}
     install -m 0644 ${WORKDIR}/voiceUI.service -D ${D}${systemd_system_unitdir}
@@ -170,17 +170,17 @@ do_install_append() {
     fi
 }
 
-#FILES_${PN}-tests = "\
+#FILES:${PN}-tests = "\
 #    ${bindir}/*Test* \
 #    "
 
-FILES_${PN} += " \
+FILES:${PN} += " \
     ${systemd_system_unitdir} \
     ${userfsdatadir} \
     ${datadir} \
     ${libdir} \
     "
 
-SYSTEMD_SERVICE_${PN} = "voiceUI.service voiceUI.path"
+SYSTEMD_SERVICE:${PN} = "voiceUI.service voiceUI.path"
 
 #PACKAGES =+ "${PN}-tests"

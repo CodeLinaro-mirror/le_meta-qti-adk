@@ -2,5 +2,5 @@
 DEFAULT_PREFERENCE = "1"
 
 # libepoxy requires opengl
-DISTRO_FEATURES_append = " opengl"
+DISTRO_FEATURES:append = " opengl"
  

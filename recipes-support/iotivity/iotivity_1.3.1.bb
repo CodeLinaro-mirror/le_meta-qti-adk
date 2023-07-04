@@ -23,16 +23,16 @@ SRC_URI += "\
 "
 
 
-url_tinycbor = "git://github.com/01org/tinycbor.git"
-SRCREV_tinycbor = "31c7f81d45d115d2007b1c881cbbd3a19618465c"
+url_tinycbor = "git://github.com/01org/tinycbor.git;branch=master;protocol=https"
+SRCREV:tinycbor = "31c7f81d45d115d2007b1c881cbbd3a19618465c"
 SRC_URI += "${url_tinycbor};name=tinycbor;destsuffix=${S}/extlibs/tinycbor/tinycbor;protocol=http"
 
-url_hippomocks = "git://github.com/dascandy/hippomocks.git"
-SRCREV_hippomocks = "dca4725496abb0e41f8b582dec21d124f830a8e5"
+url_hippomocks = "git://github.com/dascandy/hippomocks.git;branch=master;protocol=https"
+SRCREV:hippomocks = "dca4725496abb0e41f8b582dec21d124f830a8e5"
 SRC_URI += "${url_hippomocks};name=hippomocks;destsuffix=${S}/extlibs/hippomocks/hippomocks;protocol=http"
 
-SRCREV_mbedtls = "85c2a928ed352845793db000e78e2b42c8dcf055"
-url_mbedtls="git://github.com/ARMmbed/mbedtls.git"
+SRCREV:mbedtls = "85c2a928ed352845793db000e78e2b42c8dcf055"
+url_mbedtls="git://github.com/ARMmbed/mbedtls.git;branch=master;protocol=https"
 SRC_URI += "${url_mbedtls};name=mbedtls;destsuffix=${S}/extlibs/mbedtls/mbedtls;protocol=http"
 
 inherit pkgconfig scons
@@ -55,7 +55,7 @@ python () {
     d.setVar("EXTRA_OESCONS", EXTRA_OESCONS)
 }
 
-do_compile_prepend() {
+do_compile:prepend() {
     export PKG_CONFIG_PATH="${PKG_CONFIG_PATH}"
     export PKG_CONFIG="PKG_CONFIG_SYSROOT_DIR=\"${PKG_CONFIG_SYSROOT_DIR}\" pkg-config"
     export LD_FLAGS="${LD_FLAGS}"
@@ -80,7 +80,7 @@ copy_file_recursive() {
 
 SOLIBS = ".so"
 FILES_SOLIBSDEV = ""
-do_install_append() {
+do_install:append() {
     make_dir ${D}${libdir}
 
     copy_file ${S}/out/yocto/${IOTIVITY_TARGET_ARCH}/release/liboc.so ${D}${libdir}
@@ -106,4 +106,4 @@ do_install_append() {
     find "${D}" -type f -iname "lib*.so" -exec chrpath -d "{}" \;
 }
 
-ALLOW_EMPTY_${PN} = "1"
+ALLOW_EMPTY:${PN} = "1"

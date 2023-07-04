@@ -1,13 +1,13 @@
 # display manager specific items
 # wpewebkit - core web browser libraries, cog - web browser implementation
-RDEPENDS_${PN} += " wpewebkit cog"
+RDEPENDS:${PN} += " wpewebkit cog"
 
-SRC_URI_append = " file://display-bridge.service \
+SRC_URI:append = " file://display-bridge.service \
                   file://display-browser.service \
                   file://web/ \
                 "
 
-do_install_append() {
+do_install:append() {
     install -d ${D}${systemd_system_unitdir}
 
     install -m 0644 ${WORKDIR}/display-browser.service ${D}${systemd_system_unitdir}
@@ -21,5 +21,5 @@ do_install_append() {
     cp -a ${WORKDIR}/web/* ${D}${userfsdatadir}/display-manager/
 }
 
-FILES_${PN} += "${userfsdatadir}/display-manager"
-SYSTEMD_SERVICE_${PN} += "display-browser.service display-bridge.service"
+FILES:${PN} += "${userfsdatadir}/display-manager"
+SYSTEMD_SERVICE:${PN} += "display-browser.service display-bridge.service"

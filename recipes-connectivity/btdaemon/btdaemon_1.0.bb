@@ -16,22 +16,22 @@ SRC_URI = " \
 S = "${WORKDIR}/vendor/qcom/opensource/bt-daemon/"
 
 DEPENDS = "fluoride adk-utils libsystemdq bluetooth-le"
-RDEPENDS_${PN} = "libsystemdq"
+RDEPENDS:${PN} = "libsystemdq"
 
-CPPFLAGS_append = " -DUSE_LIBHW_AOSP"
+CPPFLAGS:append = " -DUSE_LIBHW_AOSP"
 
-PACKAGECONFIG_qcs40x = "aptx_hd"
+PACKAGECONFIG:qcs40x = "aptx_hd"
 
 PACKAGECONFIG[aptx_hd] = "-DWITH_APTX_HD=ON, -DWITH_APTX_HD=OFF,,"
 
-EXTRA_OECMAKE_append = " -DINCLUDES_SYSROOT=${STAGING_INCDIR}"
+EXTRA_OECMAKE:append = " -DINCLUDES_SYSROOT=${STAGING_INCDIR}"
 
-FILES_${PN} += " \
+FILES:${PN} += " \
         ${systemd_system_unitdir} \
         ${sysconfdir} \
         "
 
-do_install_append() {
+do_install:append() {
         install -d ${D}${systemd_system_unitdir}
         install -m 0644 ${WORKDIR}/btdaemon.service ${D}${systemd_system_unitdir}
 
@@ -39,6 +39,6 @@ do_install_append() {
         install -m 0644 ${WORKDIR}/btdaemon.conf ${D}${sysconfdir}/dbus-1/system.d/
 }
 
-SYSTEMD_SERVICE_${PN} = "btdaemon.service"
+SYSTEMD_SERVICE:${PN} = "btdaemon.service"
 
 PACKAGE_ARCH = "${MACHINE_ARCH}"

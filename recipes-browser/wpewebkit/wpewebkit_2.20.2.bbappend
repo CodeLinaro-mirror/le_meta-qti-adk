@@ -1,9 +1,9 @@
 # patches
-FILESEXTRAPATHS_prepend := "${THISDIR}/files:"
-SRC_URI_append = " \
+FILESEXTRAPATHS:prepend := "${THISDIR}/files:"
+SRC_URI:append = " \
   file://0001-compositor-timeout-increase.patch \
 "
 
 # set the configuration options, and build this version in preference
-PACKAGECONFIG_pn-wpewebkit = "remote-inspector"
+PACKAGECONFIG:pn-wpewebkit = "remote-inspector"
 DEFAULT_PREFERENCE = "1"

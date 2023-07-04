@@ -9,8 +9,8 @@ DEPENDS = "adk-utils adk-config adk-ipc data dsutils qmi qmi-framework libnl pul
 # package, like its dependencies are not correctly inherited/computed.
 DEPENDS += "common configdb xmllib diag time-genoff adk-messages adk-message-service liblog bluetooth-le sdbus-c++"
 
-FILESEXTRAPATHS_prepend := "${THISDIR}/files:"
-FILESPATH_prepend = "${WORKSPACE}/vendor/qcom/opensource/:"
+FILESEXTRAPATHS:prepend := "${THISDIR}/files:"
+FILESPATH:prepend = "${WORKSPACE}/vendor/qcom/opensource/:"
 
 SRC_URI = "file://adk-managers/ \
            file://connectivity-manager.service \
@@ -29,7 +29,7 @@ SRC_URI = "file://adk-managers/ \
 
 S = "${WORKDIR}/adk-managers"
 
-RDEPENDS_${PN} = "data dsutils qmi qmi-framework libnl lighttpd lighttpd-module-rewrite pulseaudio adk-mediaplayer-lib adk-messages adk-message-service bluetooth-le"
+RDEPENDS:${PN} = "data dsutils qmi qmi-framework libnl lighttpd lighttpd-module-rewrite pulseaudio adk-mediaplayer-lib adk-messages adk-message-service bluetooth-le"
 
 
 BUTTON_MANAGER_CONFIG_BUTTON_DB ??= "/data/adk.button.db"
@@ -57,9 +57,9 @@ PACKAGECONFIG[zigbee_control] = "-DWITH_CONNECTIVITY_MANAGER_ZIGBEE_CONTROL=ON, 
 PACKAGECONFIG[dual_radio_support] = "-DWITH_DUAL_RADIO_SUPPORT=ON, -DWITH_DUAL_RADIO_SUPPORT=OFF,,"
 PACKAGECONFIG[controller_melod_effects] = "-DWITH_CONTROLLER_MELOD_EFFECTS=ON, -DWITH_CONTROLLER_MELOD_EFFECTS=OFF,,"
 
-PACKAGECONFIG_qcs40x ="bt_control connectivity_manager controller_melod_effects dual_radio_support wifi_control zigbee_control"
-PACKAGECONFIG_sdmsteppe = "bt_control connectivity_manager wifi_control"
-PACKAGECONFIG_qrb5165 = "bt_control connectivity_manager wifi_control"
+PACKAGECONFIG:qcs40x ="bt_control connectivity_manager controller_melod_effects dual_radio_support wifi_control zigbee_control"
+PACKAGECONFIG:sdmsteppe = "bt_control connectivity_manager wifi_control"
+PACKAGECONFIG:qrb5165 = "bt_control connectivity_manager wifi_control"
 
 EXTRA_OECMAKE = " \
                  -DCONFIG_SYSTEM_DB="/data/adk.system.db" \
@@ -89,7 +89,7 @@ TARGET_CPPFLAGS += " \
 
 inherit cmake pkgconfig systemd
 
-do_install_append() {
+do_install:append() {
     install -d ${D}${base_sbindir}
     install -m 0755 ${S}/connectivity-manager/src/wifi-control/adk_wifi_config_update ${D}${base_sbindir}
     install -m 0755 ${S}/connectivity-manager/src/wifi-control/adk_wifi_wpa_supplicant_update ${D}${base_sbindir}
@@ -147,9 +147,9 @@ do_install_append() {
     cp -a ${WORKDIR}/audio-manager/* ${D}${userfsdatadir}/audio-manager/
 }
 
-FILES_${PN} += "${userfsdatadir}/audio-manager"
+FILES:${PN} += "${userfsdatadir}/audio-manager"
 
-SYSTEMD_SERVICE_${PN} = " \
+SYSTEMD_SERVICE:${PN} = " \
                          connectivity-manager.service \
                          button-manager.service \
                          led-manager.service \

@@ -4,15 +4,15 @@ LIC_FILES_CHKSUM = "file://${COREBASE}/meta/files/common-licenses/${LICENSE};md5
 
 DEPENDS = "protobuf protobuf-native"
 
-FILESEXTRAPATHS_prepend := "${THISDIR}/files:"
-FILESPATH_prepend = "${WORKSPACE}/:"
+FILESEXTRAPATHS:prepend := "${THISDIR}/files:"
+FILESPATH:prepend = "${WORKSPACE}/:"
 
 SRC_URI = "file://vendor/qcom/opensource/adk-message-lib/adk-messages/ "
 
 SRC_DIR = "${WORKSPACE}/vendor/qcom/opensource/adk-message-lib/adk-messages"
 S = "${WORKDIR}/vendor/qcom/opensource/adk-message-lib/adk-messages/"
 
-RDEPENDS_${PN} = "protobuf"
+RDEPENDS:${PN} = "protobuf"
 
 SOLIBS = ".so"
 FILES_SOLIBSDEV = ""

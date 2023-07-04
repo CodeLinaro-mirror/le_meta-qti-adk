@@ -2,7 +2,7 @@ DESCRIPTION="High quality, one-dimensional sample-rate conversion library"
 HOMEPAGE = "http://soxr.sourceforge.net"
 SECTION = "audio"
 
-LICENSE = "LGPLv2.1"
+LICENSE = "LGPL-2.1-only"
 LIC_FILES_CHKSUM = "file://COPYING.LGPL;md5=8c2e1ec1540fb3e0beb68361344cba7e"
 
 SRC_URI = "https://sourceforge.net/projects/soxr/files/soxr-${PV}-Source.tar.xz"
@@ -30,7 +30,7 @@ EXTRA_OECMAKE += "-DCMAKE_BUILD_TYPE=RelWithDebInfo"
 EXTRA_OECMAKE += "-DLIB_INSTALL_DIR=${libdir}"
 
 # Remove unwanted directory (/usr/share) from image
-do_install_append() {
+do_install:append() {
     rm -rf ${D}${datadir}
 }
 

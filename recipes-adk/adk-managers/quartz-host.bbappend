@@ -1,8 +1,8 @@
-FILESEXTRAPATHS_prepend := "${THISDIR}/quartz_host_patch:"
-SRC_URI_append = " \
+FILESEXTRAPATHS:prepend := "${THISDIR}/quartz_host_patch:"
+SRC_URI:append = " \
   file://quartz-host.patch \ 
 "
-FILESEXTRAPATHS_prepend := "${THISDIR}/files:"
+FILESEXTRAPATHS:prepend := "${THISDIR}/files:"
 
 do_patch() {
     if [ -f ${WORKDIR}/0000-platform.patch ]; then
@@ -16,7 +16,7 @@ do_patch() {
 SRC_URI += "file://iotd.service \
 "
 
-do_compile_append() {
+do_compile:append() {
     make CC="${CC}" HOST_CROSS_COMPILE=other -C ${S}/exthost/Linux/qapi
     make CC="${CC}" HOST_CROSS_COMPILE=other -C ${S}/exthost/Linux/daemon
     make CC="${CC}" HOST_CROSS_COMPILE=other -C ${S}/exthost/Linux/app/NB_QCLI_demo/build
@@ -29,16 +29,16 @@ PACKAGES =+ "${PN}-lib"
 PACKAGES =+ "${PN}-dbg"
 
 
-FILES_${PN}-lib = "${libdir}/lib*.so*"
-FILES_${PN}-dbg += "${bindir}/.debug"
+FILES:${PN}-lib = "${libdir}/lib*.so*"
+FILES:${PN}-dbg += "${bindir}/.debug"
 
-RRECOMMENDS_${PN}-lib = "${PN}"
-RRECOMMENDS_${PN}-dbg = "${PN}"
+RRECOMMENDS:${PN}-lib = "${PN}"
+RRECOMMENDS:${PN}-dbg = "${PN}"
 
 
 inherit cmake pkgconfig systemd
 
-do_install_append(){
+do_install:append(){
 
     install -d ${D}${systemd_system_unitdir}
     install -m 0644 ${WORKDIR}/iotd.service ${D}${systemd_system_unitdir}
@@ -52,6 +52,6 @@ do_install_append(){
     install -m 0755 ${S}/exthost/Linux/app/fwupgrade/qca_mgr_daemon -D ${D}${bindir}/
 }
 
-SYSTEMD_SERVICE_${PN} = " \
+SYSTEMD_SERVICE:${PN} = " \
                          iotd.service \
 "

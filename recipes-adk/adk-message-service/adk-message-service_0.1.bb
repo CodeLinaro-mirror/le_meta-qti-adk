@@ -4,21 +4,21 @@ LIC_FILES_CHKSUM = "file://${COREBASE}/meta/files/common-licenses/${LICENSE};md5
 
 DEPENDS = "adk-ipc adk-messages xmlrpc-c sdbus-c++"
 
-FILESEXTRAPATHS_prepend := "${THISDIR}/files:"
-FILESPATH_prepend = "${WORKSPACE}/:"
+FILESEXTRAPATHS:prepend := "${THISDIR}/files:"
+FILESPATH:prepend = "${WORKSPACE}/:"
 
 SRC_URI = "file://vendor/qcom/opensource/adk-message-lib/adk-message-service/ "
 
 SRC_DIR = "${WORKSPACE}/vendor/qcom/opensource/adk-message-lib/adk-message-service/"
 S = "${WORKDIR}/vendor/qcom/opensource/adk-message-lib/adk-message-service/"
 
-RDEPENDS_${PN} = "dbus-lib glib-2.0 dbus-glib adk-messages adk-ipc-lib xmlrpc-c"
+RDEPENDS:${PN} = "dbus-lib glib-2.0 dbus-glib adk-messages adk-ipc-lib xmlrpc-c"
 
 PACKAGES =+ "${PN}-utils"
 
-FILES_${PN}-utils = "${bindir}/*"
+FILES:${PN}-utils = "${bindir}/*"
 
-RRECOMMENDS_${PN} = "${PN}-utils"
+RRECOMMENDS:${PN} = "${PN}-utils"
 
 FILES_SOLIBSDEV=""
 SOLIBS="*.so"

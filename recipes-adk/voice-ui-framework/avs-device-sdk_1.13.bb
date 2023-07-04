@@ -17,9 +17,9 @@ SRC_URI[sha256sum] = "cc103422471d1b436f15081c52960540f11d3278409495e7b2d2ffd44b
 
 inherit cmake
 
-FILESEXTRAPATHS_prepend := "${THISDIR}/qti-patches:"
+FILESEXTRAPATHS:prepend := "${THISDIR}/qti-patches:"
 
-do_install_append () {
+do_install:append () {
     install -d ${D}/usr/include
     cp -r ${S}/ThirdParty/rapidjson/rapidjson-1.1.0/include/* ${D}/usr/include/.
 }
@@ -35,9 +35,9 @@ EXTRA_OECMAKE = "-DGSTREAMER_MEDIA_PLAYER=ON \
                  -DCMAKE_BUILD_TYPE=Debug \
                  -DSYSROOT_DIR=${PKG_CONFIG_SYSROOT_DIR}"
 
-FILES_${PN} += "${libdir}/lib*.so \
+FILES:${PN} += "${libdir}/lib*.so \
               ${bindir}/ \
               /usr/include/*"
-FILES_${PN}-dbg  += "${libdir}/.debug/lib*.so \
+FILES:${PN}-dbg  += "${libdir}/.debug/lib*.so \
                    ${bindir}/.debug/*"
 FILES_SOLIBSDEV = ""
