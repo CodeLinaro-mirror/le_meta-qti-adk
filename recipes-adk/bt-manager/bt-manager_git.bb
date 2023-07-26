@@ -2,7 +2,7 @@ SUMMARY = "ADK software managers project"
 SECTION = "base"
 LICENSE = "BSD-3-Clause"
 LIC_FILES_CHKSUM = "file://${COREBASE}/meta/files/common-licenses/${LICENSE};md5=550794465ba0ec5312d6919e203a55f9"
-DEPENDS = "adk-config adk-utils adk-mediaplayer-lib glib-2.0 glibc libsystemdq adk-messages adk-message-service"
+DEPENDS = "adk-config adk-utils adk-mediaplayer-lib glib-2.0 glibc systemd adk-messages adk-message-service"
 
 FILESEXTRAPATHS:prepend := "${THISDIR}/files:"
 FILESPATH:prepend = "${WORKSPACE}/vendor/qcom/opensource/adk-managers/:"

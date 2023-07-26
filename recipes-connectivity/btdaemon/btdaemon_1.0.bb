@@ -15,8 +15,8 @@ SRC_URI = " \
 
 S = "${WORKDIR}/vendor/qcom/opensource/bt-daemon/"
 
-DEPENDS = "fluoride adk-utils libsystemdq bluetooth-le"
-RDEPENDS:${PN} = "libsystemdq"
+DEPENDS = "fluoride adk-utils systemd bluetooth-le"
+RDEPENDS:${PN} = "libsystemd"
 
 CPPFLAGS:append = " -DUSE_LIBHW_AOSP"
 

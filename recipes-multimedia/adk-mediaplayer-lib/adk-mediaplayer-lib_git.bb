@@ -2,7 +2,7 @@ DESCRIPTION = "MediaPlayer Library"
 DEPENDS = "gstreamer1.0 \
            gstreamer1.0-plugins-base \
            glib-2.0 \
-           libsystemdq \
+           systemd \
            adk-config \
            configdb \
            gtest \
@@ -46,7 +46,7 @@ FILES:${PN}-cli = "\
 
 RDEPENDS:${PN} = "gstreamer1.0-plugins-base-playback \
                   gstreamer1.0-plugins-base-app \
-                  libsystemdq \
+                  libsystemd \
                  "
 RDEPENDS:${PN}-tests = "${PN}-data"
 
