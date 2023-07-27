@@ -29,7 +29,8 @@ SRC_URI = "file://adk-managers/ \
 
 S = "${WORKDIR}/adk-managers"
 
-RDEPENDS:${PN} = "data dsutils qmi qmi-framework libnl lighttpd lighttpd-module-rewrite pulseaudio adk-mediaplayer-lib adk-messages adk-message-service bluetooth-le"
+RDEPENDS:${PN} = "data dsutils qmi qmi-framework libnl lighttpd-module-rewrite pulseaudio adk-mediaplayer-lib adk-messages adk-message-service bluetooth-le"
+#RDEPENDS:${PN} = "lighttpd"
 
 
 BUTTON_MANAGER_CONFIG_BUTTON_DB ??= "/data/adk.button.db"
@@ -57,7 +58,10 @@ PACKAGECONFIG[zigbee_control] = "-DWITH_CONNECTIVITY_MANAGER_ZIGBEE_CONTROL=ON, 
 PACKAGECONFIG[dual_radio_support] = "-DWITH_DUAL_RADIO_SUPPORT=ON, -DWITH_DUAL_RADIO_SUPPORT=OFF,,"
 PACKAGECONFIG[controller_melod_effects] = "-DWITH_CONTROLLER_MELOD_EFFECTS=ON, -DWITH_CONTROLLER_MELOD_EFFECTS=OFF,,"
 
-PACKAGECONFIG:qcs40x ="bt_control connectivity_manager controller_melod_effects dual_radio_support wifi_control zigbee_control"
+PACKAGECONFIG:qcs40x ="controller_melod_effects"
+#Note : below are commented out and can be added only if needed
+#PACKAGECONFIG:qcs40x ="bt_control connectivity_manager dual_radio_support wifi_control zigbee_control"
+
 PACKAGECONFIG:sdmsteppe = "bt_control connectivity_manager wifi_control"
 PACKAGECONFIG:qrb5165 = "bt_control connectivity_manager wifi_control"
 
@@ -78,6 +82,7 @@ EXTRA_OECMAKE = " \
                  -DCONFIG_LED_DB="${LED_MANAGER_CONFIG_LED_DB}" \
                  -DWITH_DISPLAY_MANAGER=OFF \
                  -DWITH_TESTS=OFF \
+                 -DWITH_WIFI_BLE_ONBOARDING=OFF \
                  ${@bb.utils.contains_any('BASEMACHINE', 'qcs40x sdmsteppe qrb5165', '-DBASEMACHINE=qcs40x', '', d)} \
                 "
 TARGET_CPPFLAGS += " \
@@ -96,22 +101,24 @@ do_install:append() {
 
     install -d ${D}${systemd_system_unitdir}
     # Install and process the connectivity-manager service file.
-    install -m 0644 ${WORKDIR}/connectivity-manager.service ${D}${systemd_system_unitdir}
-    sed -i -e 's,@CONFIG_DEVICE_DB@,${CONNECTIVITY_MANAGER_CONFIG_DEVICE_DB},g'  \
-           -e 's,@CONFIG_CONNECTIVITY_STATES_DB@,${CONNECTIVITY_MANAGER_CONFIG_CONNECTIVITY_STATES_DB},g'  \
-           -e 's,@CONFIG_CONNECTIVITY_WIFI_DB@,${CONNECTIVITY_MANAGER_CONFIG_CONNECTIVITY_WIFI_DB},g'  ${D}${systemd_system_unitdir}/connectivity-manager.service
+    if ${@bb.utils.contains('PACKAGECONFIG', 'connectivity_manager', 'true', 'false', d)}; then
+        install -m 0644 ${WORKDIR}/connectivity-manager.service ${D}${systemd_system_unitdir}
+        sed -i -e 's,@CONFIG_DEVICE_DB@,${CONNECTIVITY_MANAGER_CONFIG_DEVICE_DB},g'  \
+               -e 's,@CONFIG_CONNECTIVITY_STATES_DB@,${CONNECTIVITY_MANAGER_CONFIG_CONNECTIVITY_STATES_DB},g'  \
+               -e 's,@CONFIG_CONNECTIVITY_WIFI_DB@,${CONNECTIVITY_MANAGER_CONFIG_CONNECTIVITY_WIFI_DB},g'  ${D}${systemd_system_unitdir}/connectivity-manager.service
 
-    if ${@bb.utils.contains('PACKAGECONFIG', 'bt_control', 'true', 'false', d)}; then
-        sed -i -e 's,@CONFIG_CONNECTIVITY_BT_DB@,${CONNECTIVITY_MANAGER_CONFIG_CONNECTIVITY_BT_DB},g'  ${D}${systemd_system_unitdir}/connectivity-manager.service
-    else
-        # if BT is not enabled remove all lines that require it from the service file
-        sed -i -e '/@CONFIG_CONNECTIVITY_BT_DB@/d' \
-               -e '/btdaemon.service/d'  ${D}${systemd_system_unitdir}/connectivity-manager.service
-    fi
-    if ${@bb.utils.contains('PACKAGECONFIG', 'zigbee_control', 'true', 'false', d)}; then
-        sed -i -e 's,@CONFIG_CONNECTIVITY_ZIGBEE_DB@,${CONNECTIVITY_MANAGER_CONFIG_CONNECTIVITY_ZIGBEE_DB},g'  ${D}${systemd_system_unitdir}/connectivity-manager.service
-    else
-        sed -i '/@CONFIG_CONNECTIVITY_ZIGBEE_DB@/d'  ${D}${systemd_system_unitdir}/connectivity-manager.service
+        if ${@bb.utils.contains('PACKAGECONFIG', 'bt_control', 'true', 'false', d)}; then
+            sed -i -e 's,@CONFIG_CONNECTIVITY_BT_DB@,${CONNECTIVITY_MANAGER_CONFIG_CONNECTIVITY_BT_DB},g'  ${D}${systemd_system_unitdir}/connectivity-manager.service
+        else
+            # if BT is not enabled remove all lines that require it from the service file
+            sed -i -e '/@CONFIG_CONNECTIVITY_BT_DB@/d' \
+                   -e '/btdaemon.service/d'  ${D}${systemd_system_unitdir}/connectivity-manager.service
+        fi
+        if ${@bb.utils.contains('PACKAGECONFIG', 'zigbee_control', 'true', 'false', d)}; then
+            sed -i -e 's,@CONFIG_CONNECTIVITY_ZIGBEE_DB@,${CONNECTIVITY_MANAGER_CONFIG_CONNECTIVITY_ZIGBEE_DB},g'  ${D}${systemd_system_unitdir}/connectivity-manager.service
+        else
+            sed -i '/@CONFIG_CONNECTIVITY_ZIGBEE_DB@/d'  ${D}${systemd_system_unitdir}/connectivity-manager.service
+        fi
     fi
 
     # Install and process the button-manager service file.
@@ -150,7 +157,7 @@ do_install:append() {
 FILES:${PN} += "${userfsdatadir}/audio-manager"
 
 SYSTEMD_SERVICE:${PN} = " \
-                         connectivity-manager.service \
+                         ${@bb.utils.contains('PACKAGECONFIG', 'connectivity_manager', 'connectivity-manager.service', '', d)} \
                          button-manager.service \
                          led-manager.service \
                          rules-manager.service \
@@ -161,8 +168,7 @@ SYSTEMD_SERVICE:${PN} = " \
                          hdmi-port-enable.service \
                          system-manager.service \
                         "
-
 # display-manager is optional on some targets.
-include ${BASEMACHINE}/${MACHINE}-display-manager.inc
+#include ${BASEMACHINE}/${MACHINE}-display-manager.inc
 
 PACKAGE_ARCH = "${MACHINE_ARCH}"
