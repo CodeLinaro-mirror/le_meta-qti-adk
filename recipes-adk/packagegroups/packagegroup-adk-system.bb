@@ -13,9 +13,12 @@ PACKAGES = " \
 
 # For multilib systems, we pick up 32- and 64-bit versions of these packages
 RDEPENDS:packagegroup-adk-gstreamer = " \
+    gstreamer1.0 \
+    gstreamer1.0-meta-base \
     gstreamer1.0-plugins-base \
     gstreamer1.0-plugins-good \
     gstreamer1.0-plugins-bad \
+    gstreamer1.0-plugins-ugly \
     gstreamer1.0-plugins-ugly-asf \
     gstreamer1.0-libav \
     "
