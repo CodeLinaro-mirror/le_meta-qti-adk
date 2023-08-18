@@ -17,24 +17,24 @@ index 9e18343..03f052b 100644
 +++ b/ext/pulse/pulsedirectsink.c
 @@ -714,6 +714,7 @@ gst_pulsedirectsink_render (GstBaseSink * bsink, GstBuffer * buf)
 
-         gst_ttp_trace_ts(&psink->trace, "pulsedirectsink_out",
-             chunk_pts, duration, chunk_info.size);
+         //gst_ttp_trace_ts(&psink->trace, "pulsedirectsink_out",
+             //chunk_pts, duration, chunk_info.size);
 +        gst_buffer_unref (split_buff);
        }
 
        if (predicted_last_chunk_size
 @@ -742,6 +743,7 @@ gst_pulsedirectsink_render (GstBaseSink * bsink, GstBuffer * buf)
        chunk_pts += duration;
-       gst_ttp_trace_ts(&psink->trace, "pulsedirectsink_out",
-           chunk_pts, duration, chunk_info.size);
+       //gst_ttp_trace_ts(&psink->trace, "pulsedirectsink_out",
+           //chunk_pts, duration, chunk_info.size);
 +      gst_buffer_unref (split_buff);
 
        if (predicted_last_chunk_size) {
          split_buff =
 @@ -760,6 +762,7 @@ gst_pulsedirectsink_render (GstBaseSink * bsink, GstBuffer * buf)
          gst_buffer_unmap (split_buff, &chunk_info);
-         gst_ttp_trace_ts(&psink->trace, "pulsedirectsink_out",
-             chunk_pts, duration, chunk_info.size);
+         //gst_ttp_trace_ts(&psink->trace, "pulsedirectsink_out",
+             //chunk_pts, duration, chunk_info.size);
 +        gst_buffer_unref (split_buff);
        }
      } else {
