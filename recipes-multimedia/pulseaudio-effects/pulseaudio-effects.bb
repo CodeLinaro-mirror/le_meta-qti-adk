@@ -1,4 +1,4 @@
-inherit cmake systemd
+inherit cmake pkgconfig systemd
 
 SUMMARY = "PulseaudioEffects"
 LICENSE = "LGPL-2.1-only"
@@ -14,6 +14,11 @@ SRC_URI = "\
 S = "${WORKDIR}/filter-module/"
 
 DEPENDS = "adk-ipc pulseaudio glib-2.0 gstreamer1.0 libcgroup gstreamer1.0-plugins-base"
+
+do_install:append() {
+    rm -rf ${D}/usr/pkgconfig
+    rm ${D}/usr/lib/libdbus_audiorate.pc
+}
 
 FILES_SOLIBSDEV = ""
 FILES:${PN} += "${libdir}/pulse-12.2/modules/*.so"
