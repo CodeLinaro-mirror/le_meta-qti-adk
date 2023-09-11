@@ -28,10 +28,6 @@ RDEPENDS:packagegroup-adk-pulseaudio = " \
     pulseaudio-server \
     pulseaudio-group-modules \
     pulseaudio-effects \
-    pulseaudio-module-bluetooth-policy \
-    pulseaudio-module-bluetooth-discover \
-    pulseaudio-module-bluez5-discover \
-    pulseaudio-module-bluez5-device \
     pulseaudio-module-loopback \
     pulseaudio-module-null-source \
     pulseaudio-module-combine-sink \
@@ -42,3 +38,9 @@ RDEPENDS:packagegroup-adk-pulseaudio = " \
     pulseaudio-module-dbus-protocol \
     pulseaudio-module-remap-sink \
     "
+
+#Note : below are commented out as bluez is not currently supported
+#pulseaudio-module-bluetooth-policy
+#pulseaudio-module-bluetooth-discover
+#pulseaudio-module-bluez5-discover
+#pulseaudio-module-bluez5-device

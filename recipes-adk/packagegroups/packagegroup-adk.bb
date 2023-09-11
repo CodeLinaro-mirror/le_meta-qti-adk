@@ -14,12 +14,13 @@ PACKAGES = " \
 
 RDEPENDS:packagegroup-adk = " \
     adk-managers \
-    voice-ui-framework \
-    iotsys \
-    adk-system-interface-sampleapp \
     livesource-service \
-    ${@bb.utils.contains('MULTILIB_VARIANTS', 'lib32', 'lib32-bt-manager', 'bt-manager', d)} \
     "
+#Note : below are commented out and can be added only if needed
+#voice-ui-framework
+#iotsys
+#adk-system-interface-sampleapp
+#${@bb.utils.contains('MULTILIB_VARIANTS', 'lib32', 'lib32-bt-manager', 'bt-manager', d)}
 
 RDEPENDS:packagegroup-adk-tests = " \
     adk-mediaplayer-lib-tests \
