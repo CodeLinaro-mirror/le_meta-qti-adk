@@ -11,7 +11,8 @@ SRC_URI = "git://github.com/mirror/xmlrpc-c.git;branch=master;protocol=https \
           "
 
 #Release 1.51.03
-SRCREV = "343a3b98e54999d67edb644bcd395aa9784fb16e"
+#SRCREV = "343a3b98e54999d67edb644bcd395aa9784fb16e"
+SRCREV = "d7261be7763688690e3c19adf9c80903337647d3"
 
 S = "${WORKDIR}/git/stable"
 
