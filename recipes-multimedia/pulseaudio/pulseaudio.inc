@@ -170,10 +170,10 @@ do_install:append() {
 }
 
 USERADD_PACKAGES = "pulseaudio-server"
-GROUPADD_PARAM:pulseaudio-server = "-g 5020 pulse"
+GROUPADD_PARAM:pulseaudio-server = "-g 5020 -r pulse"
 USERADD_PARAM:pulseaudio-server = "--system --home /var/run/pulse \
                               --no-create-home --shell /bin/false \
-                              --groups audio,pulse,diag,input,plugdev,system --gid pulse pulse"
+                              --groups audio,pulse,diag,input,plugdev --gid pulse pulse"
 
 # The console-kit module is included here explicitly so bitbake can map to the
 # RDEPENDS we define for it in this recipe, and thereby ensure that when
